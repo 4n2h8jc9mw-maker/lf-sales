@@ -1,0 +1,14 @@
+html,body,#app{height:100%;margin:0}
+body{font-family:Figtree,system-ui,sans-serif;background:#F6F6F9;color:#071424}
+.gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:#071424}
+.gate .card{width:100%;max-width:400px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.gate .brand{font-weight:800;color:#5400D4;font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+.gate h1{margin:0 0 6px;font-size:24px;font-weight:800}
+.gate p{margin:0 0 16px;color:#4A5260;font-size:14px;line-height:1.5}
+.gate label{display:block;font-size:12px;font-weight:700;color:#4A5260;margin-bottom:4px}
+.gate input{width:100%;box-sizing:border-box;height:44px;border:1px solid #DCD9E5;border-radius:10px;padding:0 12px;font:inherit;font-size:15px;margin-bottom:12px}
+.gate button{width:100%;height:44px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.gate button:disabled{opacity:.6}
+.gate .msg{margin:12px 0 0;font-weight:700}.gate .msg.ok{color:#007A3D}.gate .msg.err{color:#D10000}
+.save{position:fixed;right:16px;bottom:16px;z-index:100;padding:8px 14px;border-radius:10px;background:#071424;color:#fff;font:700 13px Figtree,system-ui,sans-serif;opacity:0;transform:translateY(8px);transition:.15s;pointer-events:none}
+.save.show{opacity:1;transform:none}.save.error{background:#D10000;max-width:420px}

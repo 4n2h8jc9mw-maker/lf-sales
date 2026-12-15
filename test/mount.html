@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/src/app.css"></head><body><div id="app"></div>
+<script type="module">
+import { mount } from '/src/dc.js'; import { Component } from '/src/component.js'; import template from '/src/template.html?raw';
+const c = new Component({}); c.auth = { role: 'mgr', pid: 'mgr', name: 'Alex Manager', email: 'alex@co.com', signOut(){ alert('x') } };
+window.comp = c; mount(template, c, document.getElementById('app'));
+</script></body></html>

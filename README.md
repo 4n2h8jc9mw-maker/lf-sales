@@ -1,0 +1,69 @@
+# Sales tracker
+
+Prospecting, sales pipeline, opportunities and training for the sales team.
+Sign-in is by email link (Supabase), and everything you enter is saved to Supabase and shows live for the rest of the team.
+
+## Go live in 4 steps (about 15 minutes)
+
+### 1. Create the Supabase project
+1. Sign up at <https://supabase.com> (a new account gets 2 free projects).
+2. **New project** → name `sales-tracker`, region **London (eu-west-2)**, set a database password (save it somewhere safe).
+3. Wait about 2 minutes for it to finish setting up.
+
+### 2. Set up the database
+1. Open **SQL Editor → New query**.
+2. Paste in all of [`supabase/schema.sql`](supabase/schema.sql).
+3. **Change `YOUR-EMAIL@example.com`** (the line marked 👉 near the bottom) to the email you'll sign in with. That account becomes the manager.
+4. Press **Run**. It should say *Success. No rows returned*.
+
+### 3. Put it online (Vercel, free)
+1. Go to <https://vercel.com>, sign in with GitHub, then **Add New → Project** and import this repo.
+2. Under **Environment Variables**, add these two (from Supabase: **Project Settings → API**, or the **Connect** button):
+   | Name | Value |
+   |---|---|
+   | `VITE_SUPABASE_URL` | Project URL, e.g. `https://abcd1234.supabase.co` |
+   | `VITE_SUPABASE_ANON_KEY` | the `anon` `public` key |
+3. Press **Deploy**. You'll get a URL like `https://sales-tracker-xyz.vercel.app`.
+
+### 4. Point Supabase sign-in at your site
+In Supabase go to **Authentication → URL Configuration**:
+- **Site URL**: your Vercel URL
+- **Redirect URLs**: add your Vercel URL (and `http://localhost:5173` if you run it locally)
+
+Then open your site, enter your email, and click the link that arrives.
+
+## Adding the team
+Sign in as the manager and go to **Setup → Reps → + Add rep**. Enter each rep's **name and work email**.
+They can sign in with that email straight away. If you set a rep's status to **Left**, they lose access.
+
+| Who | Can see | Can change |
+|---|---|---|
+| Manager | Everything; can "View as" any rep | Everything, including Setup and targets |
+| Rep | Their own dashboard and deals, plus team leaderboards | Their own daily numbers, deals and deal updates |
+
+## Good to know
+- **Email limits:** Supabase's built-in email sender only allows a few sign-in emails per hour. Before the whole team starts using it, connect your own email sender in **Authentication → Emails → SMTP Settings** (e.g. Resend or your company's mail server).
+- **New business year:** the business months are set up for 2026. Add 2027 in **Setup → Business year** before 28 December.
+- **Your data:** reps can technically read team-wide data (the leaderboards need it), but can only change their own.
+- **Logo:** the sidebar has a "Logo" placeholder. Swap it in `design/Main.dc.html`.
+
+## Changing the design
+The screens come from [`design/Main.dc.html`](design/Main.dc.html) (the design built in Claude).
+After you edit it, run:
+```bash
+npm run design   # regenerates src/component.js and src/template.html
+```
+
+## Run locally
+```bash
+cp .env.example .env    # fill in the two values
+npm install
+npm run dev             # http://localhost:5173
+```
+
+## How it's built
+- `src/dc.js`: small renderer for the design's template format (Preact underneath)
+- `src/component.js`, `src/template.html`: generated from the design, with sample data switched off
+- `src/sync.js`: saves each deal, update, daily log and setting as its own row, and listens for teammates' changes
+- `src/main.js`: sign-in screen and start-up
+- `supabase/schema.sql`: tables, security rules, live updates, and the manager account

@@ -1,0 +1,585 @@
+import { DCLogic } from './dc.js';
+const REAL = true;
+
+const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = (s) => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); };
+const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const fmt = (s, o) => pd(s).toLocaleDateString('en-GB', o || { day: 'numeric', month: 'short' });
+const isWE = (s) => pd(s).getDay() % 6 === 0;
+const TODAY = ymd(new Date());
+const q = (a, b) => (b ? a / b : 0);
+const pct = (v) => (v * 100).toFixed(1) + '%';
+const dec = (v) => v.toFixed(2);
+const PURPLE = '#5400D4', LILAC = '#D9CCF5', GREEN = '#007A3D', RED = '#D10000';
+const DEF_MONTHS = [['2025-12-29','2026-02-01'],['2026-02-02','2026-03-01'],['2026-03-02','2026-03-29'],['2026-03-30','2026-04-26'],['2026-04-27','2026-05-24'],['2026-05-25','2026-06-28'],['2026-06-29','2026-07-26'],['2026-07-27','2026-08-23'],['2026-08-24','2026-09-27'],['2026-09-28','2026-10-25'],['2026-10-26','2026-11-22'],['2026-11-23','2026-12-27']].map(([from, to]) => ({ from, to }));
+const PEOPLE = [{ id: 'p1', name: 'Priya' }, { id: 'p2', name: 'Sam' }, { id: 'p3', name: 'Jordan' }, { id: 'p4', name: 'Leo' }];
+const CAMPAIGNS = ['UK SMB', 'UK Mid-market', 'Enterprise', 'Partnerships'];
+const STATUSES = ['Active', 'Ramping', 'On leave', 'Left'];
+const DEF_REPS = REAL ? { mgr: { name: "Team manager", email: "", campaign: "", start: "", leave: "", status: "Active", pm: true, de: 0, dc: 0, dcn: 0, rev: Array(12).fill(0) } } : {
+  mgr: { name: 'Team manager', email: 'manager@example.com', campaign: 'UK Mid-market', start: '2023-01-02', leave: '', status: 'Active', pm: true, de: 0, dc: 0, dcn: 0, rev: Array(12).fill(10000) },
+  p1: { name: 'Priya', email: 'priya@example.com', campaign: 'UK Mid-market', start: '2024-03-04', leave: '', status: 'Active', de: 60, dc: 45, dcn: 10, rev: Array(12).fill(20000) },
+  p2: { name: 'Sam', email: 'sam@example.com', campaign: 'UK SMB', start: '2025-01-06', leave: '2026-10-16', why: 'Moved to another campaign', status: 'Active', de: 70, dc: 60, dcn: 12, rev: Array(12).fill(18000) },
+  p3: { name: 'Jordan', email: 'jordan@example.com', campaign: 'Enterprise', start: '2024-09-02', leave: '', status: 'Active', de: 50, dc: 40, dcn: 10, rev: Array(12).fill(22000) },
+  p4: { name: 'Leo', email: 'leo@example.com', campaign: 'UK SMB', start: '2026-01-05', leave: '', status: 'Ramping', de: 50, dc: 35, dcn: 8, rev: [5000, 6000, 8000, 10000, 12000, 14000, 15000, 15000, 15000, 15000, 15000, 15000] }
+};
+const DEF_HOLS = REAL ? {} : {
+  p1: [{ from: '2026-01-02', to: '2026-01-05', why: 'Egypt' }, { from: '2026-02-02', to: '2026-02-02', why: 'New Forest' }, { from: '2026-04-13', to: '2026-04-13', why: 'Birthday' }, { from: '2026-05-30', to: '2026-06-06', why: 'Freya holiday' }, { from: '2026-08-20', to: '2026-08-27', why: 'Greece' }],
+  p2: [{ from: '2026-07-13', to: '2026-07-17', why: 'Summer' }],
+  p3: [{ from: '2026-08-03', to: '2026-08-07', why: 'Summer' }],
+  p4: [{ from: '2026-10-19', to: '2026-10-23', why: 'Half term' }]
+};
+const PERIODS = [...MN.map((n, i) => [n.slice(0, 3), [i], n]), ['Q1', [0, 1, 2], 'Quarter 1'], ['Q2', [3, 4, 5], 'Quarter 2'], ['Q3', [6, 7, 8], 'Quarter 3'], ['Q4', [9, 10, 11], 'Quarter 4'], ['H1', [0, 1, 2, 3, 4, 5], 'Half 1'], ['H2', [6, 7, 8, 9, 10, 11], 'Half 2'], ['Year', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'Year']];
+const SEED = REAL ? new Proxy({}, { get: (t, k) => (typeof k === "string" ? {} : undefined) }) : (() => {
+  let s = 9; const r = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const out = {};
+  [['p1', 1.05, 0.25, 0.135], ['p2', 1.45, 0.2, 0.115], ['p3', 0.95, 0.27, 0.14], ['p4', 0.7, 0.22, 0.2]].forEach(([id, vol, con, bk]) => {
+    const o = {};
+    for (let d = DEF_MONTHS[0].from; d <= TODAY && d <= DEF_MONTHS[11].to; d = add(d, 1)) {
+      if (DEF_HOLS[id].some((h) => d >= h.from && d <= h.to)) continue;
+      if (isWE(d)) { if (r() < 0.2) o[d] = { e: Math.round(20 + r() * 30), c: 0, cn: 0, p: 0, b: 0 }; continue; }
+      if (r() < 0.05) continue;
+      const grow = 1 + (pd(d) - pd(DEF_MONTHS[0].from)) / 3.15e10 * 0.4;
+      const part = d === TODAY ? 0.6 : 1;
+      const c = Math.round((36 + r() * 22) * vol * part), cn = Math.round(c * con * (0.8 + r() * 0.4)), p = Math.round(cn * (0.52 + r() * 0.2)), b = Math.floor(p * bk * grow * 0.62 * (0.5 + r()) + r());
+      o[d] = { e: Math.round(c * (1.15 + r() * 0.35)), c, cn, p, b, s: Math.max(0, Math.floor(b * (0.6 + r() * 0.35) + r())) };
+    }
+    out[id] = o;
+  });
+  return out;
+})();
+const pill = (on) => 'min-height:40px;padding:0 14px;border-radius:100px;font-size:14px;font-weight:800;cursor:pointer;border:2px solid ' + (on ? PURPLE : '#CFC8DE') + ';background:' + (on ? PURPLE : '#fff') + ';color:' + (on ? '#fff' : '#071424');
+const tabSt = (on) => 'flex:none;min-height:48px;padding:0 18px;background:transparent;border:0;border-bottom:4px solid ' + (on ? '#9B00FF' : 'transparent') + ';color:' + (on ? '#fff' : '#B9B3C9') + ';font-size:16px;font-weight:700;cursor:pointer';
+const monday = (s) => { const d = pd(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+const wdays = (a, b) => { let n = 0; for (let d = a; d <= b; d = add(d, 1)) if (!isWE(d)) n++; return n; };
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { oppNew: [], oppEd: {}, sopen: -1, asRep: 'p1', years: {}, ySel: null, exp: { epd: 60, cpd: 45, cc: 22, cp: 60, pb: 10, bs: 90, bpd: 0.5 }, sexp: { lr: '70', lc: '30', adv: '4900', my: '60' }, reps: JSON.parse(JSON.stringify(DEF_REPS)), suTab: 'year', editRep: null, lmonth: null, page: 'dash', mode: 'kpi', role: 'mgr', view: 'm', allConv: false, open: null, focus: null, tab: 'dash', pid: 'p1', per: null, tper: null, date: TODAY, week: monday(TODAY), months: DEF_MONTHS.map((m) => ({ ...m })), edits: {}, hols: JSON.parse(JSON.stringify(DEF_HOLS)), hf: { from: '', to: '', why: '' }, saved: '' };
+  }
+  monthOf(s) { return this.state.months.findIndex((m) => s >= m.from && s <= m.to); }
+  weekOf(s) { return Math.floor(Math.round((pd(s) - pd(this.state.months[0].from)) / 864e5) / 7) + 1; }
+  curYear() { const base = DEF_MONTHS[11].to.slice(0, 4), all = { [base]: this.state.months, ...this.state.years }; return Object.keys(all).find((y) => all[y][0].from <= TODAY && all[y][11].to >= TODAY) || base; }
+  curMonth() { const i = this.monthOf(TODAY); return i < 0 ? 11 : i; }
+  satAdj() { const st = this.state; if (this._sa && this._saN === st.oppNew && this._saE === st.oppEd) return this._sa; const m = {};
+    const inc = (p, d, v) => { if (!p || p === 'mgr' || !d) return; m[p] = m[p] || {}; m[p][d] = (m[p][d] || 0) + v; };
+    (st.oppNew || []).forEach((n) => { if (n.sat) inc(n.pid, n.sat, 1); });
+    Object.entries(st.oppEd || {}).forEach(([k, e]) => { if (e && e.satD && /^\d{4}-\d\d-\d\dp\d/.test(k)) { const o = k.slice(0, 10), p = k.slice(10, 12); if (e.satD !== o) { inc(p, o, -1); inc(p, e.satD, 1); } } });
+    this._saN = st.oppNew; this._saE = st.oppEd; return (this._sa = m); }
+  day(pid, d) { const e = this.state.edits[pid]; const b = (e && e[d]) || (SEED[pid] || {})[d] || null; if (this._noAdj) return b; const a = (this.satAdj()[pid] || {})[d]; if (!a) return b; return { e: 0, c: 0, cn: 0, p: 0, b: 0, ...(b || {}), s: Math.max(0, (+((b || {}).s) || 0) + a) }; }
+  dates(pid) { return [...new Set([...Object.keys(SEED[pid] || {}), ...Object.keys(this.state.edits[pid] || {}), ...(this._noAdj ? [] : Object.keys(this.satAdj()[pid] || {}))])]; }
+  holUsed(pid, a, b) { let n = 0; for (const h of this.state.hols[pid] || []) { const x = h.from > a ? h.from : a, y = h.to < b ? h.to : b; if (x <= y) n += wdays(x, y); } return n; }
+  cal(pid, i) {
+    const m = this.state.months[i]; const hol = this.holUsed(pid, m.from, m.to);
+    if (TODAY < m.from) return { net: 0, hol, used: 0, md: 0 };
+    const end = m.to < TODAY ? m.to : TODAY, net = wdays(m.from, end), used = this.holUsed(pid, m.from, end);
+    return { net, hol, used, md: net - used };
+  }
+  agg(pid, idx) {
+    const t = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0, md: 0 }, set = new Set(idx);
+    for (const d of this.dates(pid)) { if (!set.has(this.monthOf(d))) continue; const v = this.day(pid, d) || {}; t.e += +v.e || 0; if (!isWE(d)) for (const k of ['c', 'cn', 'p', 'b', 's']) t[k] += +v[k] || 0; }
+    for (const i of idx) t.md += this.cal(pid, i).md;
+    return t;
+  }
+  setVal(d, k, val) {
+    const pid = this.state.pid, cur = { e: 0, c: 0, cn: 0, p: 0, b: 0, ...(this.day(pid, d) || {}) };
+    cur[k] = Math.max(0, Math.round(+val || 0));
+    const mine = { ...(this.state.edits[pid] || {}), [d]: cur };
+    this.setState({ edits: { ...this.state.edits, [pid]: mine }, saved: 'Saved ' + fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }) + ' at ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
+  }
+  setMonth(i, f, v) { if (!v) return; const ms = this.state.months.map((m) => ({ ...m })); ms[i][f] = v; this.setState({ months: ms }); }
+  aggMany(ids, idx) { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0, md: 0 }; for (const id of ids) { const a = this.agg(id, idx); for (const k in t) t[k] += a[k]; } return t; }
+  renderVals() {
+    const S = this.state, cm = this.curMonth(), open = S.open == null ? -1 : S.open;
+    const PEOPLE = Object.keys(S.reps).filter((id) => !S.reps[id].pm).filter((id) => S.reps[id].status !== 'Left').map((id) => ({ id, name: S.reps[id].name || 'New rep' })), ids = PEOPLE.map((p) => p.id);
+    const n = (v) => v.toLocaleString('en-GB');
+    const KPI = [['Enrich', (a) => a.e], ['Calls', (a) => a.c], ['Connects', (a) => a.cn], ['Pitches', (a) => a.p], ['Bookings', (a) => a.b], ['Sats', (a) => a.s]];
+    const CONV = [
+      ['Conversions', 'Call → Connect', (a) => pct(q(a.cn, a.c))], ['Conversions', 'Connect → Pitch', (a) => pct(q(a.p, a.cn))], ['Conversions', 'Pitch → Book', (a) => pct(q(a.b, a.p))],
+      ['Conversions', 'Connect → Book', (a) => pct(q(a.b, a.cn))], ['Conversions', 'Book → Sat', (a) => pct(q(a.s, a.b))], ['Per day', 'SPD', (a) => dec(q(a.s, a.md))]
+    ];
+    const conv = !!S.convOn, mode = 'kpi';
+    const CV = { cc: ['Call → Connect', (a) => pct(q(a.cn, a.c))], cp: ['Connect → Pitch', (a) => pct(q(a.p, a.cn))], pb: ['Pitch → Book', (a) => pct(q(a.b, a.p))], bs: ['Book → Sat', (a) => pct(q(a.s, a.b))], bpd: ['SPD', (a) => dec(q(a.s, a.md))] };
+    const SEQ = [['k', 0], ['k', 1], ['c', 'cc'], ['k', 2], ['c', 'cp'], ['k', 3], ['c', 'pb'], ['k', 4], ['c', 'bs'], ['k', 5], ['c', 'bpd']];
+    const HB = 'height:60px;box-sizing:border-box;vertical-align:middle;background:#FAFAFC;border-bottom:1px solid #ECEBF1;position:sticky;top:0;z-index:2;';
+    const CH = HB + 'width:6.4%;padding:0 4px;text-align:center;white-space:normal;line-height:1.2;font-size:11px;font-weight:600;color:' + (conv ? '#8C7BB8' : 'transparent') + ';';
+    const head = [
+      { label: 'Period', st: HB + 'width:14%;text-align:left;color:#4A5260;padding:0 16px;' },
+      ...SEQ.map(([t, k]) => (t === 'k' ? { label: KPI[k][0], st: HB + 'width:8.4%;color:#4A5260;padding:0 10px;white-space:nowrap;' } : { label: conv ? CV[k][0] : '', st: CH }))
+    ];
+    const X = Object.fromEntries(Object.entries(S.exp).map(([k, v]) => [k, parseFloat(v) || 0]));
+    X.bpd = X.cpd * X.cc / 100 * X.cp / 100 * X.pb / 100 * X.bs / 100;
+    const RAW = { cc: (a) => 100 * q(a.cn, a.c), cp: (a) => 100 * q(a.p, a.cn), pb: (a) => 100 * q(a.b, a.p), bs: (a) => 100 * q(a.s, a.b), bpd: (a) => q(a.s, a.md) };
+    const low = (k, a) => a.c > 0 && a.md > 0 && RAW[k](a) < X[k];
+    const kLow = [(a) => a.md > 0 && q(a.e, a.md) < X.epd, (a) => a.md > 0 && q(a.c, a.md) < X.cpd, (a) => low('cc', a), (a) => low('cp', a), (a) => low('pb', a), (a) => low('bs', a)];
+    const kpiCell = (k, v, bad, cur) => ({ v: n(v), st: '', inner: (k === 5 ? 'font-weight:900;font-size:17px;' : 'font-weight:600;') + 'color:' + (bad ? (cur ? '#A3001B' : '#D10000') : k === 5 ? (cur ? '#fff' : '#5400D4') : '#071424') });
+    const PILL = 'display:inline-block;min-width:52px;padding:3px 8px;border-radius:100px;font-size:12px;font-weight:700;line-height:1.3;';
+    const cellsFor = (a, cur) => SEQ.map(([t, k]) => (t === 'k' ? kpiCell(k, KPI[k][1](a), kLow[k](a), cur) : { v: conv ? CV[k][1](a) : '', st: 'text-align:center;padding-left:2px;padding-right:2px;', inner: conv ? PILL + (low(k, a) ? (cur ? 'background:#fff;color:#D10000' : 'background:#FDE6E6;color:#D10000') : (cur ? 'background:rgba(255,255,255,.28);color:#fff' : 'background:#F3EFFA;color:#5400D4')) : '' }));
+    const yrLabel = (i) => PERIODS[i][2];
+    const pick = { m: [...Array(12).keys()], q: [12, 13, 14, 15], h: [16, 17], y: [18] }[S.view].filter((i) => S.months[PERIODS[i][1][0]].from <= TODAY).reverse();
+    const mine = S.role === 'rep' && (S.repTab || 'me') === 'me';
+    const anyOpen = !mine && pick.includes(open);
+    const rows = pick.map((i) => {
+      const [, idx, label] = PERIODS[i], a = mine ? this.agg(S.asRep, idx) : this.aggMany(ids, idx), isOpen = !mine && open === i;
+      const yr = i === 18 && S.view !== 'y';
+      const st = 'padding-top:14px;padding-bottom:14px;' + (yr ? 'border-top:3px solid #071424;' : '') + (isOpen ? 'background:#F4F4F6;' : anyOpen ? 'opacity:.4;filter:blur(0.7px);transition:opacity .2s, filter .2s;' : 'transition:opacity .2s, filter .2s;');
+      const R = PEOPLE.filter((p) => { const r = S.reps[p.id]; return idx.some((i) => (!r.start || r.start <= S.months[i].to) && (!r.leave || r.leave >= S.months[i].from)); }).map((p) => ({ p, a: this.agg(p.id, idx) })).sort((x, y) => y.a.s - x.a.s || y.a.b - x.a.b);
+      return {
+        label: yr ? 'Year total' : label, open: isOpen, caret: mine ? '' : isOpen ? '▼' : '▶', caretBg: mine ? 'transparent' : isOpen ? '#071424' : '#F1F1F4', caretFg: isOpen ? '#fff' : '#071424', st: st + (idx.length === 1 && idx[0] === cm && !isOpen ? 'background:#C9B4F7;' : ''),
+        toggle: () => { if (!mine) this.setState({ open: isOpen ? -1 : i }); }, cells: cellsFor(a, idx.length === 1 && idx[0] === cm && !isOpen),
+        board: R.map((x, k) => ({ rank: String(k + 1), rankCol: x.p.id === S.asRep && S.role === 'rep' ? '#5400D4' : '#4A5260', name: x.p.id === S.asRep && S.role === 'rep' ? x.p.name + ' (you)' : x.p.name, last: (k === R.length - 1 ? 'border-bottom:2px solid #071424;' : '') + (x.p.id === S.asRep && S.role === 'rep' ? 'background:#F6F2FF;font-weight:700;' : ''), cells: cellsFor(x.a) }))
+      };
+    });
+    const views = [['m', 'Months'], ['q', 'Quarters'], ['h', 'Halves'], ['y', 'Year']].map(([k, l]) => ({ label: l, on: S.view === k, go: () => this.setState({ view: k }), style: 'height:36px;outline:none;font-family:inherit;padding:0 14px;border:0;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:' + (S.view === k ? '#071424' : 'transparent') + ';color:' + (S.view === k ? '#fff' : '#071424') }));
+    const tabSt = (on) => 'min-height:44px;padding:0 18px;border:0;background:transparent;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:-1px;border-bottom:2px solid ' + (on ? '#5400D4' : 'transparent') + ';color:' + (on ? '#071424' : '#8C8AA3') + ';';
+    const tabs = [{ k: 'kpi', label: 'KPIs', mgr: false }, ...(S.role === 'mgr' ? [{ k: 'conv', label: 'Conversions', mgr: true }] : [])].map((t) => ({ ...t, on: mode === t.k, style: tabSt(mode === t.k), go: () => this.setState({ mode: t.k }) }));
+    const roles = [['mgr', 'Manager'], ['rep', 'Rep']].map(([k, l]) => ({ label: l, on: S.role === k, go: () => this.setState({ role: k }), style: 'flex:1;min-height:32px;padding:0 10px;border:0;border-radius:100px;font-size:12px;font-weight:700;cursor:pointer;background:' + (S.role === k ? '#fff' : 'transparent') + ';color:' + (S.role === k ? '#071424' : '#B9B3C9') }));
+    const tabNote = mode === 'conv' ? 'Conversion rate at each step, plus SPD (sats per working day). Only managers see this tab.' : S.role === 'mgr' ? 'Counts of what the team did. Open Conversions for the rates.' : '';
+    /* my results (rep) */
+    const myMode = 'kpi', repTab = S.repTab || 'me', me = S.asRep;
+    const myHead = [{ label: 'Period', st: 'width:14%;text-align:left;background:#FAFAFC;color:#4A5260;padding:12px 16px;border-bottom:1px solid #ECEBF1;' },
+      ...(myMode === 'kpi' ? KPI.map(([l]) => ({ label: l, st: 'background:#FAFAFC;color:#4A5260;padding:12px 14px;border-bottom:1px solid #ECEBF1;' })) : CONV.map(([, l]) => ({ label: l, st: 'background:#FAFAFC;color:#4A5260;padding:12px;border-bottom:1px solid #ECEBF1;text-align:center;white-space:nowrap;' })))];
+    const myRows = pick.map((i) => {
+      const [, idx, label] = PERIODS[i], a = this.agg(me, idx), t = this.aggMany(ids, idx), cur = idx.length === 1 && idx[0] === cm;
+      const st = 'padding-top:10px;padding-bottom:10px;' + (cur ? 'background:#FAF7FF;' : '');
+      const cells = myMode === 'kpi'
+        ? KPI.map(([l, f]) => ({ v: n(f(a)), sub: '', st: '', inner: l === 'Sats' ? 'font-weight:900;font-size:17px;color:#5400D4' : 'font-weight:600;color:#071424' }))
+        : CONV.map(([, , f]) => ({ v: f(a), sub: 'Team ' + f(t), st: 'text-align:center;', inner: 'font-weight:700;color:#071424' }));
+      return { label: yrLabel(i), st, cells };
+    });
+    const myTabs = [['me', 'My KPIs'], ['team', 'Team KPIs']].map(([k, l]) => ({ label: l, on: repTab === k, style: tabSt(repTab === k), go: () => this.setState({ repTab: k }) }));
+    const myNote = repTab === 'me' ? 'Your own activity for each period.' : 'Everyone\'s activity. Click a period to see the leaderboard, ranked by sats. You\'re highlighted.';
+    /* weekly log */
+    const lpid = S.asRep, lname = (S.reps[S.asRep] || {}).name || 'Rep';
+    const LK = [['e', 'Enrichments'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings']];
+    const mk = (d, k, l, dis) => { const v = this.day(lpid, d) || {}; return { show: !dis, dash: !!dis, val: v[k] ? String(v[k]) : '', label: fmt(d) + ' ' + l, set: (e) => { const pid0 = this.state.pid; this.state.pid = lpid; this.setVal(d, k, e.target.value); this.state.pid = pid0; } }; };
+    const isHol = (d) => (S.hols[lpid] || []).some((h) => d >= h.from && d <= h.to);
+    const lmi = S.lmonth == null ? cm : S.lmonth, lm = S.months[lmi];
+    const sumOf = (ds) => { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0 }; ds.forEach((d) => { const v = this.day(lpid, d) || {}; t.e += +v.e || 0; if (!isWE(d)) ['c', 'cn', 'p', 'b'].forEach((k) => { t[k] += +v[k] || 0; }); }); return t; };
+    const lrows = [], all = [];
+    for (let w = lm.from; w <= lm.to; w = add(w, 7)) {
+      const wdays = [0, 1, 2, 3, 4, 5, 6].map((k) => add(w, k)).filter((d) => d <= lm.to);
+      all.push(...wdays);
+      const st = sumOf(wdays);
+      lrows.push({ isWeek: true, isDay: false, label: 'Week ' + this.weekOf(w) + ' · ' + fmt(w) + ' – ' + fmt(wdays[Math.min(4, wdays.length - 1)]), sub: LK.map(([k]) => String(st[k])) });
+      wdays.filter((d) => !isWE(d)).forEach((d) => {
+        const hol = isHol(d), fut = d > TODAY, tag = d === TODAY ? 'Today' : hol ? 'Holiday' : '';
+        lrows.push({ isWeek: false, isDay: true, label: fmt(d, { weekday: 'short', day: 'numeric' }), tag, tagBg: d === TODAY ? '#fff' : '#F1F1F4', tagFg: d === TODAY ? '#5400D4' : '#4A5260', st: d === TODAY ? 'background:#C9B4F7;font-weight:700;' : '', inputs: LK.map(([k, l]) => mk(d, k, l, hol || fut)) });
+      });
+      const sat = add(w, 5);
+      const weToday = TODAY === sat || TODAY === add(w, 6);
+      if (sat <= lm.to) lrows.push({ isWeek: false, isDay: true, label: 'Sat–Sun', tag: weToday ? 'Today' : '', tagBg: '#fff', tagFg: '#5400D4', st: weToday ? 'background:#C9B4F7;font-weight:700;' : 'color:#4A5260;', inputs: LK.map(([k, l]) => mk(sat, k, l, k !== 'e' || sat > TODAY)) });
+    }
+    const lt = sumOf(all);
+    const wdn = all.filter((d) => !isWE(d) && !isHol(d)).length, wdDone = all.filter((d) => !isWE(d) && !isHol(d) && d <= TODAY).length;
+    const lg = {
+      who: lname, date: S.date, monthLabel: MN[lmi] + ' ' + lm.to.slice(0, 4), context: fmt(lm.from) + ' – ' + fmt(lm.to) + ' · ' + wdDone + ' of ' + wdn + ' working days done',
+      rows: lrows, tot: LK.map(([k]) => lt[k].toLocaleString('en-GB')), totLabel: MN[lmi] + ' total',
+      saved: S.saved || 'Autosave on', savedIcon: S.saved ? '✓' : '●', savedFg: S.saved ? '#007A3D' : '#4A5260',
+      pickDate: (e) => { const v = e.target.value; const i = this.monthOf(v); if (v && i >= 0) this.setState({ date: v, lmonth: i, saved: '' }); },
+      prev: () => this.setState({ lmonth: Math.max(0, lmi - 1), saved: '' }),
+      next: () => this.setState({ lmonth: Math.min(11, lmi + 1), saved: '' }),
+      thisMonth: () => this.setState({ lmonth: cm, date: TODAY, saved: '' })
+    };
+
+    /* team numbers (manager) */
+    const tlWho = S.tlWho || 'team', tlIds = tlWho === 'team' ? Object.keys(S.reps).filter((id) => !S.reps[id].pm && SEED[id]) : [tlWho];
+    const tmi = S.tlmonth == null ? cm : S.tlmonth, tmm = S.months[tmi];
+    const TK = [['e', 'Enrich'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings'], ['s', 'Sats']];
+    const xpd = { e: X.epd, c: X.cpd, cn: X.cpd * X.cc / 100, p: X.cpd * X.cc / 100 * X.cp / 100, b: X.cpd * X.cc / 100 * X.cp / 100 * X.pb / 100, s: X.bpd };
+    const onHol = (id, d) => (S.hols[id] || []).some((h) => d >= h.from && d <= h.to);
+    const working = (id, d) => { const rr = S.reps[id]; return rr && (!rr.start || rr.start <= d) && (!rr.leave || rr.leave >= d) && !onHol(id, d); };
+    const dayTot = (d) => { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 }; tlIds.forEach((id) => { const v = this.day(id, d) || {}; t.e += +v.e || 0; if (!isWE(d)) ['c', 'cn', 'p', 'b', 's'].forEach((k) => { t[k] += +v[k] || 0; }); }); return t; };
+    const heads = (d) => tlIds.filter((id) => working(id, d)).length;
+    const cell = (v, exp, done) => ({ v: v.toLocaleString('en-GB'), col: done && exp > 0 && v < exp * 0.995 ? '#D10000' : '#071424', bg: done && exp > 0 && v < exp * 0.995 ? '#FDECEC' : 'transparent' });
+    const tlRows = []; const allT = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 }, allX = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 };
+    for (let w = tmm.from; w <= tmm.to; w = add(w, 7)) {
+      const days = [0, 1, 2, 3, 4].map((k) => add(w, k)).filter((d) => d <= tmm.to);
+      const wt = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 }, wx = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 }, rowsW = [];
+      days.forEach((d) => { const t = dayTot(d), h = heads(d), done = d <= TODAY; TK.forEach(([k]) => { if (done) { wt[k] += t[k]; wx[k] += xpd[k] * h; } });
+        const hol = tlWho !== 'team' && onHol(tlWho, d);
+        rowsW.push({ isWeek: false, isDay: true, label: fmt(d, { weekday: 'short', day: 'numeric' }), tag: d === TODAY ? 'Today' : hol ? 'Holiday' : '', rowBg: d === TODAY ? '#F3EDFF' : '', cells: TK.map(([k]) => (d > TODAY || hol ? { v: '—', col: '#C8C6D2', bg: 'transparent' } : cell(t[k], xpd[k] * h, true))) }); });
+      const we = add(w, 5); if (we <= tmm.to && we <= TODAY) { const t1 = dayTot(we), t2 = dayTot(add(w, 6)); wt.e += t1.e + t2.e; }
+      TK.forEach(([k]) => { allT[k] += wt[k]; allX[k] += wx[k]; });
+      tlRows.push({ isWeek: true, isDay: false, label: 'Week ' + this.weekOf(w) + ' · ' + fmt(w) + ' – ' + fmt(days[days.length - 1]), cells: TK.map(([k]) => (w > TODAY ? { v: '', col: '#8C8AA3', bg: 'transparent' } : cell(wt[k], wx[k], true))) }, ...rowsW);
+    }
+    const tl = { title: tlWho === 'team' ? 'Team numbers' : ((S.reps[tlWho] || {}).name || '') + "'s numbers",
+      who: [{ id: 'team', name: 'Team' }, ...Object.keys(S.reps).filter((id) => !S.reps[id].pm).map((id) => ({ id, name: S.reps[id].name }))].map((o) => ({ label: o.name, on: o.id === tlWho, go: () => this.setState({ tlWho: o.id }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (o.id === tlWho ? '#071424' : 'transparent') + ';color:' + (o.id === tlWho ? '#fff' : '#4A5260') })),
+      heads: TK.map(([, l]) => l), rows: tlRows, monthLabel: MN[tmi] + ' ' + tmm.to.slice(0, 4), range: fmt(tmm.from) + ' – ' + fmt(tmm.to),
+      tot: TK.map(([k]) => ({ v: allT[k].toLocaleString('en-GB'), exp: 'of ' + Math.round(allX[k]).toLocaleString('en-GB'), col: allX[k] > 0 && allT[k] < allX[k] * 0.995 ? '#D10000' : '#007A3D' })),
+      prev: () => this.setState({ tlmonth: Math.max(0, tmi - 1) }), next: () => this.setState({ tlmonth: Math.min(11, tmi + 1) }), thisMonth: () => this.setState({ tlmonth: cm }) };
+
+    const DEV_CATS = [['script', 'Scripts', '💬']];
+    const devCat = 'script', isMgrD = S.role !== 'rep', meD = S.role === 'rep' ? S.asRep : 'mgr';
+    const devItems = S.devItems || [];
+    const SCRIPTS = S.scripts || [{ id: 'demo', label: 'Demo script', gdoc: 'https://docs.google.com/document/d/1vUmUsE6zHgVuOrDdP4vcAw7UP9yv2mypBay3Z0C0ZVw/edit' }];
+    const MDS = SCRIPTS.filter((x) => !x.gdoc);
+    const parseScr = (src) => { const secs = []; let cur = null; (src || '').split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => { if (l.startsWith('## ')) { const m = l.slice(3).match(/^(.*?)\s*\((\d+)\s*min\)$/); cur = { h: m ? m[1] : l.slice(3), mins: m ? +m[2] : 0, items: [] }; secs.push(cur); return; } if (!cur) { cur = { h: '', mins: 0, items: [] }; secs.push(cur); } const k = l.startsWith('### ') ? 'sub' : l.startsWith('- ') ? 'bullet' : l.startsWith('! ') ? 'cue' : l.startsWith('> ') ? 'coach' : 'say'; cur.items.push({ k, t: k === 'say' ? l : l.replace(/^(###|-|!|>)\s*/, '') }); }); return secs; };
+    const OBJS = S.objs || [];
+    const DEMOS = S.demos || [];
+    const OBJ_TAGS = OBJS.length ? ['All', ...[...new Set(OBJS.map((o) => o.tag))]] : [], objF = S.objF || 'All', DEMO_TAGS = ['All', 'Discovery', 'Demo', 'Objections', 'Closing', 'Multi-stakeholder'], demoF = S.demoF || 'All';
+    const scrSel = MDS.find((x) => x.id === S.scrSel) || MDS[0] || { id: '', label: '', src: '' }, scrEd = S.scrEd, nr = S.newRes, team = Object.keys(S.reps).filter((id) => !S.reps[id].pm && S.reps[id].status !== 'Left');
+    const pill = (on) => 'height:32px;padding:0 12px;border-radius:100px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;border:1px solid ' + (on ? '#5400D4' : '#ECEBF1') + ';background:' + (on ? '#5400D4' : '#fff') + ';color:' + (on ? '#fff' : '#4A5260');
+    const TAGC = { Discovery: ['#E2EDFC', '#1D5FBF'], Demo: ['#EFE8FD', '#5400D4'], Objections: ['#FFF2C2', '#7A5600'], Closing: ['#E3F5EA', '#007A3D'], 'Multi-stakeholder': ['#EEEEF2', '#4A5260'] };
+    const myW = DEMOS.filter((d) => d.watched[meD]).length;
+    const dev = { cats: DEV_CATS.map(([k, l, ic]) => ({ label: l, icon: ic, on: k === devCat, go: () => this.setState({ devCat: k, newRes: null }), st: 'display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:1px solid ' + (k === devCat ? '#071424' : '#ECEBF1') + ';background:' + (k === devCat ? '#071424' : '#fff') + ';color:' + (k === devCat ? '#fff' : '#071424') })),
+      multiCat: DEV_CATS.length > 1, showObj: false, notScr: devCat !== 'script', title: (DEV_CATS.find((c) => c[0] === devCat) || [])[1], canAdd: isMgrD, isScr: devCat === 'script', isDemo: devCat === 'demo', isLib: devCat === 'sop' || devCat === 'train',
+      scrTabs: MDS.map((x) => ({ label: x.label, go: () => this.setState({ scrSel: x.id, scrEd: null }), st: pill(x.id === scrSel.id) })), scrLabel: scrSel.label, hasScr: SCRIPTS.length > 0, noScr: !SCRIPTS.length, noObj: !OBJS.length, hasObj: OBJS.length > 0, noDemo: !DEMOS.length, noItems: !devItems.filter((x) => x.cat === devCat).length, delScr: () => this.setState({ scripts: SCRIPTS.filter((x) => x.id !== scrSel.id || x.gdoc), scrSel: null, scrEd: null }),
+      links: SCRIPTS.filter((x) => x.gdoc).map((x) => ({ label: x.label, href: x.gdoc, del: () => this.setState({ scripts: SCRIPTS.filter((y) => y.id !== x.id) }) })), hasLinks: SCRIPTS.some((x) => x.gdoc), hasMd: MDS.length > 0,
+      secs: parseScr(scrSel.src).map((x, i) => ({ n: String(i + 1), id: 'scr-sec-' + i, href: '#scr-sec-' + i, h: x.h || 'Intro', hasMin: x.mins > 0, mins: x.mins + ' min', items: x.items.map((it) => ({ t: it.t, say: it.k === 'say', sub: it.k === 'sub', bullet: it.k === 'bullet', cue: it.k === 'cue', coach: it.k === 'coach' })) })),
+      totMin: (() => { const m = parseScr(scrSel.src).reduce((t, x) => t + x.mins, 0); return m ? '~' + m + ' min' : ''; })(), hasTot: parseScr(scrSel.src).some((x) => x.mins > 0),
+      scrEditing: scrEd != null && MDS.length > 0, scrView: scrEd == null && MDS.length > 0, scrTxt: scrEd || '', editScr: () => this.setState({ scrEd: scrSel.src || '' }), setScr: (e) => this.setState({ scrEd: e.target.value }), cancelScr: () => this.setState({ scrEd: null }),
+      saveScr: () => this.setState({ scripts: SCRIPTS.map((x) => x.id === scrSel.id ? { ...x, src: S.scrEd || '' } : x), scrEd: null }),
+      objTabs: OBJ_TAGS.map((t) => ({ label: t === 'All' ? 'All ' + OBJS.length : t, go: () => this.setState({ objF: t }), st: pill(t === objF) })),
+      objs: OBJS.filter((o) => objF === 'All' || o.tag === objF).map((o, i) => { const op = S.objOpen === o.id; return { n: String(OBJS.indexOf(o) + 1), q: o.q, a: o.a, tag: o.tag, open: op, exp: op ? 'true' : 'false', rot: op ? '180deg' : '0deg', bg: op ? '#FAF7FF' : '#fff', go: () => this.setState({ objOpen: op ? null : o.id }), del: () => this.setState({ objs: OBJS.filter((y) => y.id !== o.id) }) }; }),
+      demoTabs: (DEMOS.length ? DEMO_TAGS : []).map((t) => ({ label: t === 'All' ? 'All ' + DEMOS.length : t + ' ' + DEMOS.filter((d) => d.tags.includes(t)).length, go: () => this.setState({ demoF: t }), st: pill(t === demoF) })),
+      myW: String(myW), totW: String(DEMOS.length), wPct: (DEMOS.length ? Math.round(myW / DEMOS.length * 100) : 0) + '%', isRepV: !isMgrD,
+      demos: DEMOS.filter((d) => demoF === 'All' || d.tags.includes(demoF)).map((d) => { const w = !!d.watched[meD], wn = team.filter((id) => d.watched[id]); return { ...d, won: d.out === 'Closed won', outBg: d.out === 'Closed won' ? '#E3F5EA' : '#EFE8FD', outCol: d.out === 'Closed won' ? '#007A3D' : '#5400D4',
+        tagL: d.tags.map((t) => ({ t, bg: (TAGC[t] || TAGC.Demo)[0], col: (TAGC[t] || TAGC.Demo)[1] })), mom: (d.moments || '').split(';').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(\d{1,2}:\d{2})\s*(.*)$/); return { t: m ? m[1] : '•', l: m ? m[2] : x }; }), hasMom: !!(d.moments || '').trim(),
+        hasLink: !!d.link, noLink: !d.link, w, wLabel: w ? '✓ Watched' : 'Mark as watched', wBg: w ? '#E3F5EA' : '#fff', wCol: w ? '#007A3D' : '#071424', wBd: w ? '#E3F5EA' : '#DCD9E5', toggleW: () => this.setState({ demos: DEMOS.map((y) => y.id === d.id ? { ...y, watched: { ...y.watched, [meD]: !w } } : y) }),
+        wBy: 'Watched by ' + wn.length + '/' + team.length + (wn.length ? ': ' + wn.map((id) => S.reps[id].name).join(', ') : ''), del: () => this.setState({ demos: DEMOS.filter((y) => y.id !== d.id) }) }; }),
+      items: devItems.filter((x) => x.cat === devCat).map((x) => ({ ...x, icon: (DEV_CATS.find((c) => c[0] === x.cat) || [])[2], updTxt: 'Updated ' + fmt(x.upd, { day: 'numeric', month: 'short' }), hasLink: !!x.link, del: () => this.setState({ devItems: devItems.filter((y) => y.id !== x.id) }) })),
+      kind: nr ? nr.kind : '', btnLabel: devCat === 'script' ? '+ Add objection' : devCat === 'demo' ? '+ Add demo' : '+ Add resource', addLabel: nr && nr.kind === 'scr' ? '+ Add script' : devCat === 'script' ? '+ Add objection' : devCat === 'demo' ? '+ Add demo' : '+ Add resource',
+      adding: !!nr, nr: nr || {}, aObj: devCat === 'script' && !!nr && nr.kind !== 'scr', aScr: !!nr && nr.kind === 'scr', openScr: () => this.setState({ newRes: { kind: 'scr', title: '', desc: '' }, nrErr: '' }), aDemo: devCat === 'demo', aLib: devCat === 'sop' || devCat === 'train',
+      openAdd: () => this.setState({ newRes: { title: '', desc: '', link: '', len: '', q: '', a: '', tag: '', rep: '', out: 'Closed won', val: '', why: '', moments: '', tags: [] }, nrErr: '' }), cancel: () => this.setState({ newRes: null }), err: S.nrErr || '', hasErr: !!S.nrErr,
+      setNr: Object.fromEntries(['title', 'desc', 'link', 'len', 'q', 'a', 'tag', 'rep', 'out', 'val', 'why', 'moments'].map((k) => [k, (e) => this.setState({ newRes: { ...S.newRes, [k]: e.target.value }, nrErr: '' })])),
+      nrTags: DEMO_TAGS.slice(1).map((t) => { const on = !!nr && (nr.tags || []).includes(t); return { t, st: pill(on), on: on ? 'true' : 'false', go: () => this.setState({ newRes: { ...S.newRes, tags: on ? S.newRes.tags.filter((x) => x !== t) : [...(S.newRes.tags || []), t] } }) }; }),
+      repOpts: team.map((id) => ({ v: S.reps[id].name, sel: !!nr && nr.rep === S.reps[id].name })), outOpts: ['Closed won', 'Pledge', 'Upside', 'In Play/Live'].map((v) => ({ v, sel: !!nr && nr.out === v })),
+      save: () => { const T = (x) => (x || '').trim(), L = T(nr.link); if (L && !/^https?:\/\//i.test(L)) return this.setState({ nrErr: 'Links must start with https://' });
+        if (nr.kind === 'scr') { if (!T(nr.title)) return this.setState({ nrErr: 'Name the script.' }); const id = 's' + Date.now(); return this.setState({ scripts: [...SCRIPTS, { id, label: T(nr.title), src: nr.desc || '' }], scrSel: id, newRes: null }); }
+        if (devCat === 'script') { if (!T(nr.q) || !T(nr.a)) return this.setState({ nrErr: 'Add the objection and the answer.' }); return this.setState({ objs: [...OBJS, { id: 'o' + Date.now(), tag: T(nr.tag) || 'Other', q: T(nr.q), a: T(nr.a) }], newRes: null }); }
+        if (devCat === 'demo') { if (!T(nr.title)) return this.setState({ nrErr: 'Add a title.' }); if (!(nr.tags || []).length) return this.setState({ nrErr: 'Pick at least one skill.' }); return this.setState({ demos: [{ id: 'v' + Date.now(), title: T(nr.title), rep: nr.rep || (team[0] ? S.reps[team[0]].name : ''), len: T(nr.len), tags: nr.tags, out: nr.out, val: T(nr.val) ? (T(nr.val).startsWith('£') ? T(nr.val) : '£' + T(nr.val)) : '', why: T(nr.why), moments: T(nr.moments), link: L, watched: {} }, ...DEMOS], newRes: null, demoF: 'All' }); }
+        if (!T(nr.title)) return this.setState({ nrErr: 'Add a title.' });
+        this.setState({ devItems: [{ id: 'd' + Date.now(), cat: devCat, title: T(nr.title), desc: T(nr.desc), link: L, len: T(nr.len), who: 'Team manager', upd: TODAY }, ...devItems], newRes: null }); } };
+    const pageSt = (on) => 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:44px;padding:0 12px;margin-bottom:2px;border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:' + (on ? '#071424' : 'transparent') + ';color:' + (on ? '#fff' : '#071424');
+    const pages = [['dash', 'Dashboard', '▦'], ['log', 'Log my numbers', '✎']].map(([k, l, ic]) => ({ label: l, icon: ic, cur: S.page === k ? 'page' : 'false', style: pageSt(S.page === k), go: () => this.setState({ page: k }) }));
+    /* setup */
+    const spid = S.spid || 'p1', baseY = DEF_MONTHS[11].to.slice(0, 4);
+    const ALLY = { [baseY]: S.months, ...S.years }, ylist = Object.keys(ALLY).sort(), ySel = S.ySel && ALLY[S.ySel] ? S.ySel : this.curYear(), ME = ALLY[ySel];
+    const wkOf = (d) => Math.floor(Math.round((pd(d) - pd(ME[0].from)) / 864e5) / 7) + 1;
+    const setM = (i, f, v) => { if (!v) return; if (ySel === baseY) return this.setMonth(i, f, v); const ms = ME.map((m) => ({ ...m })); ms[i][f] = v; this.setState({ years: { ...this.state.years, [ySel]: ms } }); };
+    const surows = ME.map((m, i) => ({ name: MN[i], from: m.from, to: m.to, labFrom: MN[i] + ' starts', labTo: MN[i] + ' ends', st: ySel === baseY && i === cm ? 'background:#FAF7FF;' : '', weeks: String(Math.round((Math.round((pd(m.to) - pd(m.from)) / 864e5) + 1) / 7)), net: String(wdays(m.from, m.to)), wk: wkOf(m.from) + '–' + wkOf(m.to), setFrom: (e) => setM(i, 'from', e.target.value), setTo: (e) => setM(i, 'to', e.target.value) }));
+    const HL = (S.hols[spid] || []).map((h, i) => ({ h, i })).sort((a, b) => (a.h.from < b.h.from ? -1 : 1));
+    const lastY = ylist[ylist.length - 1], nextY = String(+lastY + 1);
+    const ytab = (on) => 'min-height:36px;padding:0 14px;border:0;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:' + (on ? '#071424' : 'transparent') + ';color:' + (on ? '#fff' : '#4A5260');
+    const su = {
+      year: ySel, rows: surows, weeks: String(surows.reduce((x, r) => x + +r.weeks, 0)), net: String(surows.reduce((x, r) => x + +r.net, 0)),
+      years: ylist.map((y) => ({ label: y, on: y === ySel, cur: y === this.curYear(), tagBg: y === ySel ? 'rgba(255,255,255,.2)' : '#EFE6FF', tagFg: y === ySel ? '#fff' : '#5400D4', style: ytab(y === ySel), go: () => this.setState({ ySel: y }) })),
+      nextYear: nextY, addYear: () => this.setState({ years: { ...this.state.years, [nextY]: ALLY[lastY].map((m) => ({ from: add(m.from, 364), to: add(m.to, 364) })) }, ySel: nextY }),
+      canRemove: ySel !== baseY && ySel === lastY, removeLabel: 'Remove ' + ySel, removeYear: () => { const y = { ...this.state.years }; delete y[ySel]; this.setState({ years: y, ySel: baseY }); },
+      reset: () => this.setState({ months: DEF_MONTHS.map((m) => ({ ...m })) }),
+      pid: spid, people: PEOPLE.map((p) => ({ id: p.id, name: p.name })), pickPerson: (e) => this.setState({ spid: e.target.value }),
+      holNote: '',
+      hf: S.hf, hfFrom: (e) => this.setState({ hf: { ...S.hf, from: e.target.value } }), hfTo: (e) => this.setState({ hf: { ...S.hf, to: e.target.value } }), hfWhy: (e) => this.setState({ hf: { ...S.hf, why: e.target.value } }),
+      addHol: () => { const f = S.hf; if (!f.from) return; const to = f.to || f.from, h = { from: f.from < to ? f.from : to, to: f.from < to ? to : f.from, why: f.why.trim() }; this.setState({ hols: { ...S.hols, [spid]: [...(S.hols[spid] || []), h] }, hf: { from: '', to: '', why: '' } }); },
+      hols: HL.map(({ h, i }) => ({ dates: h.from === h.to ? fmt(h.from, { day: 'numeric', month: 'short', year: 'numeric' }) : fmt(h.from) + ' – ' + fmt(h.to, { day: 'numeric', month: 'short', year: 'numeric' }), days: String(wdays(h.from, h.to)), why: h.why || '–', remove: () => { const L = [...S.hols[spid]]; L.splice(i, 1); this.setState({ hols: { ...S.hols, [spid]: L } }); } })),
+      holTotal: HL.reduce((x, { h }) => x + wdays(h.from, h.to), 0) + ' holiday days this year'
+    };
+    /* setup: reps */
+    const ini = (nm) => (nm || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    const SC = { Active: ['#E3F6EA', '#007A3D'], Ramping: ['#EFE6FF', '#5400D4'], 'On leave': ['#FFF4DC', '#8A5A00'], Left: ['#F1F1F4', '#4A5260'] };
+    const sum = (a) => a.reduce((x, y) => x + (+y || 0), 0), gbp = (v) => '£' + Math.round(v).toLocaleString('en-GB');
+    const upd = (id, patch) => this.setState({ reps: { ...this.state.reps, [id]: { ...this.state.reps[id], ...patch } } });
+    const setRev = (id, arr) => (tY === baseY2 ? upd(id, { rev: arr }) : upd(id, { revY: { ...(this.state.reps[id].revY || {}), [tY]: arr } }));
+    const baseY2 = DEF_MONTHS[11].to.slice(0, 4), YM = { [baseY2]: S.months, ...S.years }, yl = Object.keys(YM).sort(), tY = S.tYear && YM[S.tYear] ? S.tYear : this.curYear(), TM = YM[tY], isBase = tY === baseY2;
+    const revOf = (r, y = tY) => (y === baseY2 ? r.rev : (r.revY || {})[y] || Array(12).fill(0));
+    const SX0 = { lr: parseFloat((S.sexp || {}).lr) || 70 };
+    const arrOf = (r, k, y = tY) => (y === baseY2 ? r[k] : (r[k + 'Y'] || {})[y]) || Array(12).fill('');
+    const setArr = (id, k, arr) => (tY === baseY2 ? upd(id, { [k]: arr }) : upd(id, { [k + 'Y']: { ...(this.state.reps[id][k + 'Y'] || {}), [tY]: arr } }));
+    const emp = (r, i) => { const m = TM[i]; return (!r.start || r.start <= m.to) && (!r.leave || r.leave >= m.from); };
+    const tgt = (r, i) => (emp(r, i) ? +revOf(r)[i] || 0 : 0);
+    const tIn = (r, i) => !r.pm || ((r.stints || []).some((t) => t.from && t.from <= TM[i].to && (!t.to || t.to >= TM[i].from)));
+    const mTot = MN.map((_, i) => Object.values(S.reps).filter((r) => tIn(r, i)).reduce((x, r) => x + tgt(r, i), 0)), mHeads = MN.map((_, i) => Object.values(S.reps).filter((r) => tIn(r, i)).filter((r) => emp(r, i)).length);
+    const tt = { year: gbp(sum(mTot)), quarters: [0, 1, 2, 3].map((k) => ({ label: 'Q' + (k + 1), total: gbp(sum(mTot.slice(k * 3, k * 3 + 3))), months: [0, 1, 2].map((j) => { const i = k * 3 + j; return { short: MN[i].slice(0, 3), heads: mHeads[i] + (mHeads[i] === 1 ? ' rep' : ' reps'), total: gbp(mTot[i]), col: isBase && i === cm ? '#5400D4' : '#4A5260', w: isBase && i === cm ? 800 : 600 }; }) })) };
+    const prevY = yl[yl.indexOf(tY) - 1];
+    const ytb = (on) => 'min-height:36px;padding:0 14px;border:0;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:' + (on ? '#071424' : 'transparent') + ';color:' + (on ? '#fff' : '#4A5260');
+    const tyr = { list: yl.map((y) => ({ label: y, on: y === tY, style: ytb(y === tY), go: () => this.setState({ tYear: y }) })), pills: yl.map((y) => ({ label: y, on: y === tY, go: () => this.setState({ tYear: y }), style: 'min-height:30px;padding:0 14px;border-radius:100px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (y === tY ? '#5400D4' : '#E1DFE8') + ';background:' + (y === tY ? '#5400D4' : '#fff') + ';color:' + (y === tY ? '#fff' : '#4A5260') })), year: tY, prev: () => { if (prevY) this.setState({ tYear: prevY }); }, next: () => { const n = yl[yl.indexOf(tY) + 1]; if (n) this.setState({ tYear: n }); }, prevCol: prevY ? '#071424' : '#D5D3DC', nextCol: yl[yl.indexOf(tY) + 1] ? '#071424' : '#D5D3DC', canCopy: !!prevY, copyLabel: 'Copy ' + (prevY || '') + ' targets to ' + tY,
+      copy: () => { const reps = { ...this.state.reps }; Object.keys(reps).forEach((id) => { const r = reps[id]; if (tY !== baseY2) reps[id] = { ...r, revY: { ...(r.revY || {}), [tY]: [...revOf(r, prevY)] } }; }); this.setState({ reps }); } };
+    const rp = {
+      count: String(Object.keys(S.reps).filter((id) => !S.reps[id].pm).length), monthHead: (isBase ? MN[cm].slice(0, 3) : 'Jan') + ' revenue target',
+      rows: Object.keys(S.reps).sort((a, b) => (S.reps[b].pm ? 1 : 0) - (S.reps[a].pm ? 1 : 0)).map((id) => { const r = S.reps[id], on = S.editRep === id; return { name: r.name || 'New rep', pm: !!r.pm, pmTag: (r.stints || []).some((t) => !t.to || t.to >= TODAY) ? 'Manager · in team target' : 'Manager · not in team target', ini: ini(r.name), email: r.email || '–', start: r.start ? fmt(r.start, { day: 'numeric', month: 'short', year: 'numeric' }) : '–', mt: gbp(tgt(r, isBase ? cm : 0)), yt: gbp(sum(MN.map((_, i) => tgt(r, i)))), leave: r.leave ? fmt(r.leave, { day: 'numeric', month: 'short', year: 'numeric' }) : '—', why: r.leave ? (r.why || 'Performance') : '', leaveCol: r.leave ? '#D10000' : '#B9B3C9', leaveW: r.leave ? 700 : 400, st: on ? 'background:#FAF7FF;' : '', editLabel: on ? 'Editing' : 'Edit', edit: () => this.setState({ editRep: on ? null : id }) }; }),
+      add: () => { const id = 'r' + Date.now().toString(36); this.setState({ reps: { ...S.reps, [id]: { name: '', email: '', campaign: CAMPAIGNS[0], start: TODAY, leave: '', status: 'Ramping', de: 50, dc: 40, dcn: 8, rev: Array(12).fill(0) } }, editRep: id }); }
+    };
+    const er = S.editRep && S.reps[S.editRep];
+    const ed = { open: !!er };
+    if (er) {
+      const id = S.editRep;
+      Object.assign(ed, { name: er.name || 'new rep', ini: ini(er.name), campaign: er.campaign, status: er.status, campaigns: CAMPAIGNS, statuses: STATUSES, close: () => this.setState({ editRep: null }),
+        fillSats: () => setRev(id, Array(12).fill(revOf(er)[0])), copyPrev: () => { if (prevY) setRev(id, [...revOf(er, prevY)]); }, copyPrevLabel: 'Copy ' + (prevY || '') + ' for this rep',
+        yr: gbp(sum(MN.map((_, i) => tgt(er, i)))), hasLeave: !!er.leave, pm: !!er.pm, inTeam: !!(er.stints || []).length, toggleTeam: () => upd(id, { stints: (er.stints || []).length ? [] : [{ from: S.months[cm].from, to: '' }] }), teamTrack: (er.stints || []).length ? '#5400D4' : '#D5D3DC', teamKnob: (er.stints || []).length ? '19px' : '3px',
+        teamNote: (er.stints || []).length ? 'Your targets count toward the team only inside these dates.' : 'Your targets are yours only and stay out of team totals.',
+        stints: (er.stints || []).map((t, k) => ({ n: 'Stint ' + (k + 1), from: t.from, to: t.to || '', live: !t.to, setFrom: (e) => upd(id, { stints: er.stints.map((x, j) => (j === k ? { ...x, from: e.target.value } : x)) }), setTo: (e) => upd(id, { stints: er.stints.map((x, j) => (j === k ? { ...x, to: e.target.value } : x)) }), del: () => upd(id, { stints: er.stints.filter((_, j) => j !== k) }) })),
+        addStint: () => upd(id, { stints: [...(er.stints || []), { from: TODAY, to: '' }] }), reasons: ['Performance', 'Moved to another campaign'] });
+      ['name', 'email', 'start', 'leave', 'why', 'campaign', 'status'].forEach((k) => { ed[k] = k === 'why' ? (er.why || 'Performance') : er[k]; ed['set_' + k] = (e) => upd(id, { [k]: e.target.value }); });
+      ['de', 'dc', 'dcn'].forEach((k) => { ed[k] = String(er[k]); ed['set_' + k] = (e) => upd(id, { [k]: Math.max(0, +e.target.value || 0) }); });
+      ed.name = er.name; ed.months = MN.map((nm, i) => ({ id: 'rt' + i, short: nm.slice(0, 3), r: emp(er, i) ? (revOf(er)[i] || 0).toLocaleString('en-GB') : '', off: !emp(er, i), tip: emp(er, i) ? '' : 'Not employed this month', col: isBase && i === cm ? '#5400D4' : '#4A5260', w: isBase && i === cm ? 800 : 600, setR: (e) => { const a = [...revOf(er)]; a[i] = Math.max(0, +String(e.target.value).replace(/[^0-9]/g, '') || 0); setRev(id, a); },
+        ...(() => { const wd = wdays(S.months[i].from, S.months[i].to), es = emp(er, i) ? wd * X.bpd : 0, ss = arrOf(er, 'satT')[i], ls = arrOf(er, 'liveT')[i], baseS = ss !== '' && ss != null ? +ss : es;
+          const mk = (k) => (e) => { const a = [...arrOf(er, k)]; const v = String(e.target.value).replace(/[^0-9.]/g, ''); a[i] = v === '' ? '' : +v; setArr(id, k, a); };
+          return { sat: ss === '' || ss == null ? '' : String(ss), satPh: emp(er, i) ? String(Math.round(es)) : '', setSat: mk('satT'), live: ls === '' || ls == null ? '' : String(ls), livePh: emp(er, i) ? String(Math.round(baseS * SX0.lr / 100)) : '', setLive: mk('liveT') }; })() }));
+      ed.quarters = [0, 1, 2, 3].map((k) => ({ label: 'Q' + (k + 1), total: gbp(sum([0, 1, 2].map((j) => tgt(er, k * 3 + j)))), months: ed.months.slice(k * 3, k * 3 + 3) }));
+    }
+    const suTab = S.suTab || 'year';
+    const suNav = [['year', 'Business year', '12 months · dates'], ['exp', 'Expected KPIs', 'Prospecting · Sales'], ['reps', 'Reps', 'People and revenue targets']].map(([k, l, sub]) => ({ label: l, sub, cur: suTab === k ? 'page' : 'false', go: () => this.setState({ suTab: k, ySel: null, tYear: null, xYear: null }), style: 'display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:2px;border:0;border-radius:10px;font-size:14px;cursor:pointer;color:#071424;background:' + (suTab === k ? '#F3EDFF' : 'transparent') + ';box-shadow:' + (suTab === k ? 'inset 3px 0 0 #5400D4' : 'none') }));
+    const XR = [
+      ['epd', 'Enrichments', 'Activity', 'Enrichments ÷ working days', 'per day', 1, 'Enrich count'],
+      ['cpd', 'Calls', 'Activity', 'Calls ÷ working days', 'per day', 1, 'Calls count'],
+      ['cc', 'Call → Connect', 'Conversion', 'Connects ÷ calls', '%', 0.5, 'Rate and Connects count'],
+      ['cp', 'Connect → Pitch', 'Conversion', 'Pitches ÷ connects', '%', 0.5, 'Rate and Pitches count'],
+      ['pb', 'Pitch → Book', 'Conversion', 'Bookings ÷ pitches', '%', 0.5, 'Rate and Bookings count'],
+      ['bs', 'Book → Sat', 'Conversion', 'Sats ÷ bookings', '%', 0.5, 'Rate and Sats count'],
+      ['bpd', 'Sats per day', 'Output', 'Sats ÷ working days', 'per day', 0.05, 'SPD']
+    ];
+    const xBase = DEF_MONTHS[11].to.slice(0, 4), xYears = Object.keys({ [xBase]: 1, ...S.years }).sort(), xY = S.xYear && xYears.includes(S.xYear) ? S.xYear : this.curYear();
+    const expFor = (y) => { if (y === xBase) return S.exp; const e = (S.expY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return expFor(xYears[i - 1]); };
+    const EX = expFor(xY);
+    const setX = (k, v) => (xY === xBase ? this.setState({ exp: { ...this.state.exp, [k]: v } }) : this.setState({ expY: { ...(this.state.expY || {}), [xY]: { ...EX, [k]: v } } }));
+    const xp = { pills: xYears.map((y) => ({ label: y, on: y === xY, go: () => this.setState({ xYear: y }), style: 'min-height:30px;padding:0 14px;border-radius:100px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (y === xY ? '#5400D4' : '#E1DFE8') + ';background:' + (y === xY ? '#5400D4' : '#fff') + ';color:' + (y === xY ? '#fff' : '#4A5260') })) };
+    { const f = (k) => parseFloat(EX[k]) || 0, cn = f('cpd') * f('cc') / 100, p = cn * f('cp') / 100, b = p * f('pb') / 100; const fx = (v) => (v < 10 ? v.toFixed(2) : v.toFixed(1)); xp.dcn = fx(cn); xp.dp = fx(p); xp.db = fx(b); const sd = b * f('bs') / 100; xp.ds = fx(sd); xp.dsw = (sd * 5).toFixed(1); xp.ds4 = (sd * 20).toFixed(1); xp.ds5 = (sd * 25).toFixed(1); }
+    ['epd', 'cpd', 'cc', 'cp', 'pb', 'bs', 'bpd'].forEach((k) => { xp[k] = String(EX[k]); xp['set_' + k] = (e) => setX(k, String(e.target.value).replace(/[^0-9.]/g, '')); });
+    const sexpFor = (y) => { if (y === xBase) return S.sexp; const e = (S.sexpY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return sexpFor(xYears[i - 1]); };
+    const SXE = sexpFor(xY), sf = (o, k) => parseFloat(o[k]) || 0;
+    const setSX = (k, v) => (xY === xBase ? this.setState({ sexp: { ...this.state.sexp, [k]: v } }) : this.setState({ sexpY: { ...(this.state.sexpY || {}), [xY]: { ...SXE, [k]: v } } }));
+    const sx = {};
+    { const sats = (() => { const E2 = expFor(xY), g = (k) => parseFloat(E2[k]) || 0; return g('cpd') * g('cc') / 100 * g('cp') / 100 * g('pb') / 100 * g('bs') / 100 * 20; })();
+      const lv = sats * sf(SXE, 'lr') / 100, dl = lv * sf(SXE, 'lc') / 100, r12 = dl * sf(SXE, 'adv'), r24 = r12 * sf(SXE, 'my') / 100;
+      const gk = (v) => '£' + Math.round(v).toLocaleString('en-GB');
+      Object.assign(sx, { sats: sats.toFixed(1), lives: lv.toFixed(1), deals: dl.toFixed(1), r12: gk(r12), r24: gk(r24), sc: (sats ? dl / sats * 100 : 0).toFixed(1) + '%', rpd: gk(sats ? r12 / sats : 0) }); }
+    ['lr', 'lc', 'adv', 'my'].forEach((k) => { sx[k] = String(SXE[k]); sx['set_' + k] = (e) => setSX(k, String(e.target.value).replace(/[^0-9.]/g, '')); });
+    /* sales */
+    const sMemo = {};
+    const sMonth = (pid, i) => { const key = pid + i; if (sMemo[key]) return sMemo[key];
+      if (REAL) { const mo = S.months[i]; let l = 0, c = 0, r12 = 0, r24 = 0; for (const nw of S.oppNew || []) { if (nw.pid !== pid) continue; const e = (S.oppEd || {})[nw.key] || {}; const live = e.liveD !== undefined ? e.liveD : nw.live; if (live && live >= mo.from && live <= mo.to) l++; const st = e.status || nw.status; if (st === 'Closed won') { const cd = e.closeD || live || nw.sat; if (cd && cd >= mo.from && cd <= mo.to) { c++; const v = +e.val || 0; r12 += v; if (String(e.term) === '24') r24 += v; } } } return (sMemo[key] = { s: this.agg(pid, [i]).s, l, c, r12, r24 }); } let seed = 7; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const sats0 = (() => { this._noAdj = true; const v = this.agg(pid, [i]).s; this._noAdj = false; return v; })(), sats = sats0, l = Math.round(sats * (0.6 + r() * 0.3)), c = Math.round(l * (0.24 + r() * 0.16)); let r12 = 0; for (let k = 0; k < c; k++) r12 += Math.round((2800 + r() * 4200) / 100) * 100; const r24 = Math.round(r12 * (0.3 + r() * 0.6) / 100) * 100;
+      const sAll = this.agg(pid, [i]).s, mo = S.months[i], xl = (S.oppNew || []).filter((n) => n.pid === pid && n.live && n.live >= mo.from && n.live <= mo.to).length;
+      return (sMemo[key] = { s: sAll, l: l + xl, c, r12, r24 }); };
+    const sAgg = (pids, idx) => { const t = { s: 0, l: 0, c: 0, r12: 0, r24: 0 }; for (const p of pids) for (const i of idx) { const m = sMonth(p, i); for (const k in t) t[k] += m[k]; } return t; };
+    const inStint = (r, m) => (r.stints || []).some((t) => t.from && t.from <= m.to && (!t.to || t.to >= m.from));
+    const sEmp = (r, i) => { const m = S.months[i]; return (!r.start || r.start <= m.to) && (!r.leave || r.leave >= m.from) && (!r.pm || inStint(r, m)); };
+    const sTgt = (idx, pids) => idx.reduce((x, i) => x + pids.reduce((y, id) => { const r = S.reps[id]; return y + (r && sEmp(r, i) ? +r.rev[i] || 0 : 0); }, 0), 0);
+    const g0 = (v) => '£' + Math.round(v).toLocaleString('en-GB');
+    const cPids = S.role === 'rep' && (S.repTab || 'me') === 'me' ? [S.asRep] : Object.keys(S.reps).filter((id) => !S.reps[id].pm || (S.reps[id].stints || []).length);
+    const SXC = sexpFor(this.curYear()), SX = { lr: parseFloat(SXC.lr) || 0, lc: parseFloat(SXC.lc) || 0 };
+    const curP = { m: cm, q: 12 + Math.floor(cm / 3), h: cm < 6 ? 16 : 17, y: 18 }[S.view];
+    const [, pIdx, pLabel] = PERIODS[curP];
+    const wdIn = (idx, upto) => idx.reduce((x, i) => { const m = S.months[i]; if (upto && m.from > TODAY) return x; return x + wdays(m.from, upto && m.to > TODAY ? TODAY : m.to); }, 0);
+    const pf = wdIn(pIdx, true) / (wdIn(pIdx, false) || 1);
+    const repDays = pIdx.reduce((x, i) => x + cPids.reduce((y, id) => { const r = S.reps[id]; return y + (r && sEmp(r, i) ? wdays(S.months[i].from, S.months[i].to) : 0); }, 0), 0);
+    let tS = 0, tL = 0; pIdx.forEach((i) => cPids.forEach((id) => { const r = S.reps[id]; if (!r || !sEmp(r, i)) return; const st = (r.satT || [])[i], lt = (r.liveT || [])[i]; const sv = st !== '' && st != null ? +st : wdays(S.months[i].from, S.months[i].to) * X.bpd; tS += sv; tL += lt !== '' && lt != null ? +lt : sv * SX.lr / 100; }));
+    const tSats = Math.round(tS), tLives = Math.round(tL), tDeals = Math.round(tLives * SX.lc / 100), tRev = sTgt(pIdx, cPids);
+    const actual = sAgg(cPids.filter((id) => SEED[id]), pIdx.filter((i) => i <= cm));
+    const m0 = S.months[pIdx[0]], m1 = S.months[pIdx[pIdx.length - 1]], range = pLabel + ' · ' + fmt(m0.from) + ' – ' + fmt(m1.to);
+    const card = (label, ach, tg, f) => { const pace = tg * pf, ok = ach >= pace;
+      return { label, range, ach: f(ach), tgt: f(tg), pc: Math.round(q(ach, tg) * 100) + '%', pcCol: ach >= tg ? '#007A3D' : '#D10000', w: (ach >= tg ? q(tg, ach) * 100 : q(ach, tg) * 100).toFixed(1) + '%', exCol: ach > tg ? '#1FA34A' : ach === tg ? '#5400D4' : '#E5484D', barCol: ok ? '#5400D4' : '#9B7BEA', pace: Math.min(100, pf * 100).toFixed(1) + '%', paceTxt: 'Should be at ' + f(pace) + ' today', find: ach > tg ? '+' + f(ach - tg) + ' over target' : ach === tg ? 'Target hit' : f(tg - ach) + ' short', findCol: ach >= tg ? '#007A3D' : '#D10000' }; };
+    const nn = (v) => Math.round(v).toLocaleString('en-GB');
+    const cmM = S.months[cm], wkN = Math.floor(Math.round((pd(TODAY) - pd(cmM.from)) / 864e5) / 7) + 1, wkT = Math.round((Math.round((pd(cmM.to) - pd(cmM.from)) / 864e5) + 1) / 7), dealWk = wkN >= wkT;
+    const sl = { who: (S.role === 'rep' && (S.repTab || 'me') === 'me' ? 'You · ' : 'Team · ') + pLabel.toLowerCase().replace(/^./, (c) => c.toUpperCase()), wk: dealWk ? 'DEAL WEEK · ' + wkN + ' of ' + wkT : 'Week ' + wkN + ' of ' + wkT, wkBg: dealWk ? '#9B00FF' : '#EFE8FD', wkCol: dealWk ? '#fff' : '#5400D4', wkLs: dealWk ? '.04em' : '0', cardMax: S.role === 'rep' ? 'calc(100vh - 470px)' : 'calc(100vh - 410px)',
+      cards: [card('Sats', actual.s, tSats, nn), card('Lives', actual.l, tLives, nn), card('Deals', actual.c, tDeals, nn), card('12M Revenue', actual.r12, tRev, g0)] };
+    const pA = (S.role === 'rep' && (S.repTab || 'me') === 'me') ? this.agg(S.asRep, pIdx) : this.aggMany(Object.keys(S.reps).filter((id) => !S.reps[id].pm).filter((id) => SEED[id]), pIdx);
+    const tE = Math.round(repDays * X.epd), tC = Math.round(repDays * X.cpd), tP = Math.round(tC * X.cc / 100 * X.cp / 100), tB = Math.round(tP * X.pb / 100);
+    const pl = { ...sl, cards: [card('Enrichments', pA.e, tE, nn), card('Calls', pA.c, tC, nn), card('Pitches', pA.p, tP, nn), card('Bookings', pA.b, tB, nn)] };
+    const SK = [['Sats', 's'], ['Lives', 'l'], ['Deals', 'c'], ['12M Revenue', 'r12'], ['24M Revenue', 'r24']];
+    const SC2 = { sl: ['Live rate', (a) => pct(q(a.l, a.s))], lc: ['Live → Close', (a) => pct(q(a.c, a.l))], rpd: ['RPD', () => '—'], my: ['Multi-yr %', (a) => pct(q(a.r24, a.r12))] };
+    const SSEQ = [['k', 0], ['c', 'sl'], ['k', 1], ['c', 'lc'], ['k', 2], ['k', 3], ['c', 'rpd'], ['k', 4], ['c', 'my']];
+    const sHB = 'height:60px;box-sizing:border-box;vertical-align:middle;background:#FAFAFC;border-bottom:1px solid #ECEBF1;position:sticky;top:0;z-index:2;';
+    sl.head = [{ label: 'Period', st: sHB + 'width:14%;text-align:left;color:#4A5260;padding:0 16px;' }, ...SSEQ.map(([t, k]) => (t === 'k' ? { label: SK[k][0], st: sHB + 'width:' + (k >= 3 ? '12%' : '9%') + ';color:#4A5260;padding:0 10px;white-space:nowrap;text-align:center;' } : { label: conv ? SC2[k][0] : '', st: sHB + 'width:7.5%;padding:0 4px;text-align:center;white-space:normal;line-height:1.2;font-size:11px;font-weight:600;color:' + (conv ? '#8C7BB8' : 'transparent') + ';' }))];
+    const sCells = (a, cur) => SSEQ.map(([t, k]) => (t === 'k' ? { v: k >= 3 ? g0(a[SK[k][1]]) : n(a[SK[k][1]]), st: 'text-align:center;', inner: (k === 3 ? 'font-weight:900;font-size:16px;color:' + (cur ? '#fff' : '#5400D4') : 'font-weight:600;color:#071424') } : { v: conv ? SC2[k][1](a) : '', st: 'text-align:center;padding-left:2px;padding-right:2px;', inner: conv ? 'display:inline-block;min-width:52px;padding:3px 8px;border-radius:100px;font-size:12px;font-weight:700;line-height:1.3;' + (cur ? 'background:rgba(255,255,255,.28);color:#fff' : 'background:#F3EFFA;color:#5400D4') : '' }));
+    const sMine = S.role === 'rep' && (S.repTab || 'me') === 'me', sAny = !sMine && pick.includes(S.sopen);
+    sl.rows = pick.map((i) => { const [, idx, label] = PERIODS[i], a = sAgg(sMine ? [S.asRep] : ids, idx), isOpen = !sMine && S.sopen === i, cur = idx.length === 1 && idx[0] === cm && !isOpen;
+      const st = 'padding-top:14px;padding-bottom:14px;' + (isOpen ? 'background:#F4F4F6;' : sAny ? 'opacity:.4;filter:blur(0.7px);transition:opacity .2s, filter .2s;' : '') + (cur ? 'background:#C9B4F7;' : '');
+      const R = PEOPLE.filter((p) => { const r = S.reps[p.id]; return idx.some((j) => sEmp(r, j)); }).map((p) => ({ p, a: sAgg([p.id], idx) })).sort((x, y) => y.a.r12 - x.a.r12);
+      return { label, open: isOpen, caret: sMine ? '' : isOpen ? '▼' : '▶', caretBg: sMine ? 'transparent' : isOpen ? '#071424' : '#F1F1F4', caretFg: isOpen ? '#fff' : '#071424', st, toggle: () => { if (!sMine) this.setState({ sopen: isOpen ? -1 : i }); }, cells: sCells(a, cur),
+        board: R.map((x, k) => ({ rank: String(k + 1), rankCol: x.p.id === S.asRep && S.role === 'rep' ? '#5400D4' : '#4A5260', name: x.p.id === S.asRep && S.role === 'rep' ? x.p.name + ' (you)' : x.p.name, last: (k === R.length - 1 ? 'border-bottom:2px solid #071424;' : ''), cells: sCells(x.a, false) })) }; });
+    const oScope = S.role === 'rep' ? 'mine' : S.pScope || 'team', opPids = S.role === 'rep' ? [S.asRep] : oScope === 'mine' ? ['mgr'] : Object.keys(S.reps).filter((id) => !S.reps[id].pm);
+    const opOf = (pid, i) => { let seed = 11; for (const ch of pid + 'o' + i) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; if (i < cm) { const m = SEED[pid] ? sMonth(pid, i) : { c: 0, r12: 0 }; return { n: Math.round(m.c), v: m.r12 }; } const n = i === cm ? 4 + Math.floor(r() * 5) : Math.max(0, 5 - (i - cm) * 2 + Math.floor(r() * 3)); let v = 0; for (let k = 0; k < n; k++) v += 2800 + Math.round(r() * 42) * 100; return { n, v }; };
+    const opSum = (i) => { const mineN = (S.oppNew || []).filter((nw) => nw.m === i && opPids.includes(nw.pid)), extra = mineN.filter((nw) => nw.pid === 'mgr' || !nw.sat).length; if (S.role !== 'rep' && oScope === 'mine') return { n: extra, l: mineN.filter((nw) => nw.live).length, v: 0 }; if (i > cm) return { n: extra, l: 0, v: 0 }; const a = sAgg(opPids.filter((id) => SEED[id]), [i]); return { n: Math.round(a.s) + extra, l: Math.round(a.l), v: a.r12 }; };
+    const oM = S.oppM == null ? -1 : S.oppM;
+    const opMonths = S.months.map((m, i) => { const o = opSum(i), cur = i === cm, past = i < cm, wks = Math.round((Math.round((pd(m.to) - pd(m.from)) / 864e5) + 1) / 7);
+      return { name: MN[i], range: fmt(m.from) + ' – ' + fmt(m.to), wks, n: o.n, l: o.l, v: '£' + Math.round(o.v).toLocaleString('en-GB'), isCur: cur, isPast: past, nLbl: past ? 'deals won' : 'open opps', vLbl: past ? '12M revenue won' : 'pipeline value', cur: cur ? 'date' : 'false', go: () => this.setState({ oppM: i, oppF: 'All', oppSel: null }),
+        sub: cur ? '#5400D4' : '#8C8AA3', big: i > cm ? '#B9B7C6' : '#071424',
+        st: 'text-align:left;font:inherit;color:#071424;cursor:pointer;padding:16px 18px;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);border:1px solid ' + (cur ? '#C9B4F7' : '#ECEBF1') + ';background:' + (cur ? '#C9B4F7' : i > cm ? '#FAFAFC' : '#fff') }; });
+    const opQs = [0, 1, 2, 3].filter((k) => S.months[k * 3].from <= TODAY || true).map((k) => { const ms = opMonths.slice(k * 3, k * 3 + 3), won = [0, 1, 2].map((j) => k * 3 + j).filter((i) => i < cm), open = [0, 1, 2].map((j) => k * 3 + j).filter((i) => i >= cm);
+      const sw = won.reduce((t, i) => { const o = opSum(i); return { n: t.n + o.n, v: t.v + o.v }; }, { n: 0, v: 0 }), so = open.reduce((t, i) => { const o = opSum(i); return { n: t.n + o.n, v: t.v + o.v }; }, { n: 0, v: 0 });
+      const g = (v) => '£' + Math.round(v).toLocaleString('en-GB'), parts = [];
+      if (won.length) parts.push(sw.n + ' won · ' + g(sw.v)); if (open.length) parts.push(so.n + ' open · ' + g(so.v));
+      return { label: 'Q' + (k + 1), sum: parts.join('   |   '), months: ms }; });
+    const opTot = S.months.reduce((t, m, i) => { if (i < cm) return t; const o = opSum(i); return { n: t.n + o.n, v: t.v + o.v }; }, { n: 0, v: 0 });
+    const CO_A = ['Northgate','Brightwell','Copperleaf','Harbourline','Kestrel','Meridian','Oakridge','Pennant','Quayside','Redfern','Silverbirch','Thistle','Wexford','Ashcombe','Bramley','Calder','Dunmore','Elmstead','Fairhaven','Greystone','Larkspur','Marston','Newbold','Orchard'];
+    const CO_B = [['Logistics','Logistics'],['Recruitment','Recruitment'],['Engineering','Engineering'],['Legal','Legal services'],['Digital','Marketing'],['IT','IT services'],['Consulting','Consulting'],['Manufacturing','Manufacturing'],['Finance','Financial services'],['Facilities','Facilities'],['Media','Media'],['Packaging','Packaging']];
+    const LOGO = ['#5400D4','#9B00FF','#071424','#2A6FDB','#0E8F6E','#D9480F','#B3125F','#6B4E16'];
+    const NEXT_OPEN = [['Chase code live', 0], ['Install check call', -2], ['Send onboarding pack', 1], ['Follow-up demo', 3]];
+    const NEXT_LIVE = [['Trial review call', 0], ['Send proposal', -1], ['Decision-maker call', 2], ['Chase signed order', 1]];
+    const naD = (n) => { let d = TODAY; const st = n < 0 ? -1 : 1; while (n !== 0) { d = add(d, st); if (!isWE(d)) n -= st; } return d; };
+    const oppRows = (i) => { const out = []; for (const pid of opPids) { if (!SEED[pid]) continue; const m = sMonth(pid, i), mon = S.months[i];
+        let seed = 97; for (const ch of pid + 'L' + i) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; const rr = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        const dates = []; for (let d = mon.from; d <= mon.to; d = add(d, 1)) { const x = (SEED[pid] || {})[d]; if (x && x.s) for (let k = 0; k < x.s; k++) dates.push(d); }
+        const wts = Array.from({ length: m.c }, () => 0.5 + rr()), wsum = wts.reduce((a, b) => a + b, 0) || 1; let left = m.r12;
+        dates.forEach((sat, k) => { const isLive = k < m.l, won = k < m.c, ci = Math.floor(rr() * CO_A.length), sb = CO_B[Math.floor(rr() * CO_B.length)];
+          let live = isLive ? add(sat, 2 + Math.floor(rr() * 12)) : null; if (live && live > TODAY) live = add(TODAY, -1); while (live && isWE(live)) live = add(live, -1);
+          let val = 0; if (won) { val = k === m.c - 1 ? left : Math.round(m.r12 * wts[k] / wsum / 100) * 100; left -= val; }
+          const lost = !isLive && sat < add(TODAY, -21) && rr() < 0.7;
+          const pr = rr(), status = won ? 'Closed won' : lost ? 'Old & Cold' : !isLive ? 'In Play/Live' : pr < 0.7 ? 'Upside' : 'Pledge';
+          const rk = rr(), na = won ? null : lost ? (rk < 0.08 ? [['Re-engage: new budget year', 1], ['Check in with new MD', 3], ['Share Q1 case study', 0], ['Rekindle: trial offer', -1]][Math.floor(rr() * 4)] : null) : (isLive ? NEXT_LIVE : NEXT_OPEN)[Math.floor(rr() * 4)];
+          out.push({ key: sat + pid + k, satD: sat, liveD: live, bookedD: ((d) => { let n = 3 + Math.floor(rr() * 6); while (n > 0) { d = add(d, -1); if (!isWE(d)) n--; } return d; })(sat), pid, contact: ['Sarah','James','Amira','Tom','Hannah','Raj','Ellie','Mark'][Math.floor(rr() * 8)] + ' ' + ['Turner','Hughes','Patel','Clarke','Wright','Evans','Ahmed','Lewis'][Math.floor(rr() * 8)] + ' · ' + ['Sales Director','MD','Head of Marketing','Ops Director','CEO'][Math.floor(rr() * 5)], name: CO_A[ci] + ' ' + sb[0] + ' Ltd', ini: CO_A[ci][0] + sb[0][0], sector: sb[1], rep: (S.reps[pid] || {}).name || '', repIni: ((S.reps[pid] || {}).name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase(), logoBg: LOGO[ci % LOGO.length],
+            sat: fmt(sat), live: live ? fmt(live) : '—', liveCol: live ? '#071424' : '#B9B7C6',
+            next: na ? na[0] : won ? 'Handover to account manager' : 'None', task: na ? na[0] : '', taskCol: '#8C8AA3', nextCol: na ? '#071424' : '#B9B7C6', nextD: na ? naD(na[1]) : '9999', nextDate: na ? fmt(naD(na[1]), { weekday: 'short', day: 'numeric', month: 'short' }) : '—',
+            pval: ['Pledge', 'Upside', 'In Play/Live'].includes(status) ? 2800 + Math.round(rr() * 42) * 100 : 0, status, stBg: { 'Closed won': '#007A3D', 'Old & Cold': '#E2EDFC', 'In Play/Live': '#EEEEF2', 'In Month': '#071424', Upside: '#FFF2C2', Pledge: '#EFE8FD' }[status], stCol: { 'Closed won': '#fff', 'Old & Cold': '#1D5FBF', 'In Play/Live': '#4A5260', 'In Month': '#fff', Upside: '#7A5600', Pledge: '#5400D4' }[status],
+            val: won ? '£' + val.toLocaleString('en-GB') : '—', valCol: won ? '#071424' : '#B9B7C6' }); }); }
+      for (const nw of (S.oppNew || [])) { if (nw.m !== i || !opPids.includes(nw.pid)) continue; const nm = nw.name, ci = nm.length % LOGO.length;
+        out.push({ key: nw.key, satD: nw.sat || nw.booked, hasSat: !!nw.sat, bookedD: nw.booked, liveD: nw.live || null, pid: nw.pid, domain: nw.domain, rec: nw.rec, notes0: nw.notes0, contact: '—', name: nm, ini: nm.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), sector: nw.domain, rep: nw.pid === 'mgr' ? 'You (manager)' : (S.reps[nw.pid] || {}).name || '', repIni: nw.pid === 'mgr' ? 'TM' : ((S.reps[nw.pid] || {}).name || '?')[0].toUpperCase(), logoBg: LOGO[ci],
+          sat: nw.sat ? fmt(nw.sat) : 'Booked ' + fmt(nw.booked), live: nw.live ? fmt(nw.live) : '—', liveCol: nw.live ? '#071424' : '#B9B7C6', nextD: '9999', nextDate: '—', task: '', taskCol: '#8C8AA3', nextCol: '#B9B7C6', status: nw.status, stBg: '', stCol: '', val: '—', valCol: '#B9B7C6', isNew: true }); }
+      const RK = { 'Closed won': 0, Pledge: 1, Upside: 2, 'In Play/Live': 3, 'Old & Cold': 4 }; return out.sort((a, b) => (a.satD < b.satD ? -1 : a.satD > b.satD ? 1 : 0) || RK[a.status] - RK[b.status]); };
+    const STBG = { 'Closed won': '#007A3D', 'Old & Cold': '#E2EDFC', 'In Play/Live': '#EEEEF2', Upside: '#FFF2C2', Pledge: '#EFE8FD' }, STCOL = { 'Closed won': '#fff', 'Old & Cold': '#1D5FBF', 'In Play/Live': '#4A5260', Upside: '#7A5600', Pledge: '#5400D4' };
+    const OE = S.oppEd || {};
+    const edRow = (o) => { const e = OE[o.key]; const x = { ...o, baseStatus: o.status, go: () => this.setState({ oppSel: o.key, upd: false, u: null, uErr: '', focus: false }) }; if (e && e.expVal) x.pval = e.expVal; if (e && e.upVal && (e.status || o.status) === 'Pledge') x.pval = e.upVal; if (o.isNew) { x.stBg = STBG[o.status]; x.stCol = STCOL[o.status]; } if (!e) return x;
+      if (e.satD) { x.satD = e.satD; x.sat = fmt(e.satD); }
+      if (e.liveD !== undefined) { x.liveD = e.liveD || null; x.live = e.liveD ? fmt(e.liveD) : '—'; x.liveCol = e.liveD ? '#071424' : '#B9B7C6'; }
+      if (e.task !== undefined) x.task = e.task;
+      if (x.nextD !== '9999' && !x.task) { x.task = 'No task set'; x.taskCol = '#D10000'; }
+      if (e.status) { x.status = e.status; x.stBg = STBG[e.status]; x.stCol = STCOL[e.status]; }
+      if (e.nextD !== undefined) { x.nextD = e.nextD || '9999'; x.nextDate = e.nextD ? fmt(e.nextD, { weekday: 'short', day: 'numeric', month: 'short' }) : '—'; x.nextCol = e.nextD ? '#071424' : '#B9B7C6'; }
+      if (e.val !== undefined) { const n = +String(e.val).replace(/[^0-9.]/g, ''); x.valNum = n; x.val = n ? (e.cur === 'USD' ? '$' : '£') + n.toLocaleString('en-GB') : '—'; x.valCol = n ? '#071424' : '#B9B7C6'; }
+      return x; };
+    const allRows = (oM >= 0 ? oppRows(oM) : []).map(edRow), oF = S.oppF || 'All';
+    const PG = ['Pledge', 'Upside', 'In Play/Live', 'Closed won', 'Old & Cold'];
+    const pScope = S.role === 'rep' ? 'mine' : S.pScope || 'team', pipeAll = S.page === 'pipe' ? [...Array(cm + 1).keys()].flatMap((i) => oppRows(i).map((o) => ({ ...edRow(o), m: i }))).filter((o) => (S.role === 'rep' || (pScope === 'mine' ? o.pid === 'mgr' : o.pid !== 'mgr')) && (o.status === 'Old & Cold' ? o.nextD !== '9999' : o.m === cm && PG.includes(o.status))) : [];
+    const pOpen = (o) => () => this.setState({ page: 'opp', oppM: o.m, oppSel: o.key, upd: false, u: null, focus: false });
+    const pRow = (o) => { const od2 = o.nextD !== '9999' && o.nextD < TODAY, td = o.nextD === TODAY; return { name: o.name, rep: S.role === 'mgr' ? o.rep : '', task: o.nextD === '9999' ? 'No next action' : o.task, date: o.nextD === '9999' ? '—' : fmt(o.nextD, { weekday: 'short', day: 'numeric', month: 'short' }), dateCol: od2 ? '#D10000' : td ? '#5400D4' : '#071424', taskCol: o.nextD === '9999' || o.task === 'No task set' ? '#D10000' : '#4A5260', val: o.status !== 'Old & Cold' && o.pval ? '£' + o.pval.toLocaleString('en-GB') : '—', valCol: o.status === 'Pledge' ? '#5400D4' : o.status !== 'Old & Cold' && o.pval ? '#071424' : '#C8C6D2', stBg: o.stBg, stCol: o.stCol, status: o.status, tag: od2 ? 'Overdue' : td ? 'Today' : 'Soon', tagBg: od2 ? '#FDE6E6' : td ? '#EFE8FD' : '#F1F0F5', tagCol: od2 ? '#D10000' : td ? '#5400D4' : '#4A5260', go: pOpen(o) }; };
+    const byNext = (a, b) => (a.nextD < b.nextD ? -1 : a.nextD > b.nextD ? 1 : 0);
+    const soon = naD(3);
+    const dow = pd(TODAY).getDay(), wkEnd = add(TODAY, dow === 0 ? 7 : dow === 6 ? 8 : 7 - dow);
+    const actsRaw = pipeAll.filter((o) => o.nextD !== '9999' && o.nextD <= wkEnd).sort(byNext), acts = actsRaw.map(pRow);
+    const pSt = S.pStage || 'Pledge';
+    const dueOn = !!S.pDue, k$ = (v) => '£' + (v / 1000).toFixed(1) + 'k';
+    const kCard = (o) => { const won = o.status === 'Closed won', none = !won && o.nextD === '9999', od2 = !won && !none && o.nextD < TODAY, td = !won && o.nextD === TODAY, tm = !won && !none && o.nextD === naD(1);
+      const v = won ? (o.valNum || +String(o.val).replace(/[^0-9.]/g, '') || 0) : o.pval || 0;
+      return { v, name: o.name, ini: o.ini, logoBg: o.logoBg, rep: S.role === 'mgr' && pScope !== 'mine' ? o.rep : '', task: won ? 'Closed won' : none ? 'No next action' : o.task, date: tm ? 'Tomorrow' : won ? fmt(((OE[o.key] || {}).closeD) || (add(o.liveD || o.satD, 6) > TODAY ? TODAY : add(o.liveD || o.satD, 6))) : none ? '' : o.nextD === TODAY ? 'Today' : fmt(o.nextD, { weekday: 'short', day: 'numeric' }),
+        bg: od2 ? '#FDECEC' : td ? '#FFF1E0' : tm ? '#E8F1FD' : '#fff', bd: od2 ? '#F2B8B8' : td ? '#F5C48A' : tm ? '#A9C8F2' : '#E6E4EC', dot: won ? '#1FA34A' : none ? '#E0A800' : od2 ? '#E5484D' : td ? '#E8790C' : tm ? '#2A6FDB' : '#1FA34A', upd: (ev) => { ev.stopPropagation(); this.setState({ oppM: o.m, oppSel: o.key, upd: true, uErr: '', u: null }); }, dragStart: (ev) => { this._drag = { key: o.key, m: o.m, status: o.status }; try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', o.key); } catch (x) {} }, dragEnd: () => { this._drag = null; if (this.state.dropCol) this.setState({ dropCol: null }); },
+        dateCol: od2 ? '#D10000' : td ? '#B85A00' : tm ? '#1D5FBF' : '#4A5260', val: v ? k$(v) : '—', valCol: won ? '#007A3D' : o.status === 'Pledge' ? '#5400D4' : '#071424', go: pOpen(o) }; };
+    const open2 = pipeAll.filter((o) => o.status !== 'Closed won' && o.nextD !== '9999');
+    const pipe = { title: S.role === 'rep' || pScope === 'mine' ? 'My pipeline' : 'Team pipeline', isMgrV: S.role !== 'rep', scopes: [['team', 'Team'], ['mine', 'Mine']].map(([k, l]) => ({ label: l, on: pScope === k, go: () => this.setState({ pScope: k }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (pScope === k ? '#071424' : 'transparent') + ';color:' + (pScope === k ? '#fff' : '#4A5260') })), dueOn, toggleDue: () => this.setState({ pDue: !S.pDue }), dueTrack: dueOn ? '#5400D4' : '#D5D3DC', dueKnob: dueOn ? '16px' : '2px',
+      nOd: open2.filter((o) => o.nextD < TODAY).length, nTd: open2.filter((o) => o.nextD === TODAY).length, nWk: open2.filter((o) => o.nextD > TODAY && o.nextD <= wkEnd).length,
+      wonOn: !!S.pWon, toggleWon: () => this.setState({ pWon: !S.pWon }), wonTrack: S.pWon ? '#007A3D' : '#D5D3DC', wonKnob: S.pWon ? '16px' : '2px', grid: 'repeat(' + (S.pWon ? 5 : 4) + ',minmax(0,1fr))',
+      cols: ['Old & Cold', 'In Play/Live', 'Upside', 'Pledge', ...(S.pWon ? ['Closed won'] : [])].map((g) => { let rows = pipeAll.filter((o) => o.status === g); if (dueOn) rows = rows.filter((o) => g !== 'Closed won' && o.nextD !== '9999' && o.nextD <= S.months[cm].to);
+        rows.sort(g === 'Closed won' ? (a, b) => (a.satD < b.satD ? 1 : -1) : byNext); const cards = rows.map(kCard); const tot = cards.reduce((t, k) => t + k.v, 0);
+        const hot = S.dropCol === g;
+        return { name: g, n: cards.length, tot: g === 'Old & Cold' ? '' : k$(tot), bg: STBG[g], col: STCOL[g], cards, empty: !cards.length, zoneBg: hot ? STBG[g] : '#EFEEF4', zoneBd: hot ? (STCOL[g] === '#fff' ? STBG[g] : STCOL[g]) : 'transparent',
+          over: (ev) => { ev.preventDefault(); if (this.state.dropCol !== g) this.setState({ dropCol: g }); },
+          leave: (ev) => { if (!ev.currentTarget.contains(ev.relatedTarget) && this.state.dropCol === g) this.setState({ dropCol: null }); },
+          drop: (ev) => { ev.preventDefault(); const d = this._drag; this._drag = null; if (!d || d.status === g) return this.setState({ dropCol: null });
+            this.setState({ dropCol: null, oppM: d.m, oppSel: d.key, upd: true, uErr: '', u: { status: g, nextD: '', task: '' } }); } }; }) };
+    const sel = allRows.find((o) => o.key === S.oppSel);
+    const edit = (patch) => this.setState({ oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), ...patch } } });
+    const EVC = { 'Pledge case': ['#5400D4', '#EFE8FD'], 'Next action': ['#9B00FF', '#F5E6FF'], Booked: ['#5400D4', '#EFE8FD'], Sat: ['#5400D4', '#EFE8FD'], 'Code live': ['#9B00FF', '#F5E6FF'], Call: ['#071424', '#E8EAEE'], Email: ['#1D5FBF', '#E2EDFC'], Meeting: ['#7A5600', '#FFF2C2'], Note: ['#8C8AA3', '#F1F0F5'], 'Status change': ['#007A3D', '#E3F5EA'], 'Closed won': ['#007A3D', '#E3F5EA'] };
+    let od = {};
+    if (sel) { const e = OE[sel.key] || {}, evType = S.evType || 'Call';
+      const base = sel.isNew ? [{ d: sel.bookedD, type: 'Booked', text: 'Demo booked' + (sel.rec ? ' · Salesloft recording attached' : ' · No recording, notes added') }, ...(sel.hasSat ? [{ d: sel.satD, type: 'Sat', text: 'Demo sat' }] : []), ...(sel.liveD ? [{ d: sel.liveD, type: 'Code live', text: 'Tracking code installed, data flowing' }] : [])] : [{ d: sel.bookedD, type: 'Booked', text: 'Demo booked' }, { d: sel.satD, type: 'Sat', text: 'Demo sat with ' + sel.contact.split(' · ')[0] }];
+      if (sel.liveD && !sel.isNew) base.push({ d: sel.liveD, type: 'Code live', text: 'Tracking code installed, data flowing' });
+      const wdc = (d) => { while (isWE(d)) d = add(d, -1); return d; }; if (sel.liveD && !sel.isNew) base.push({ d: wdc(add(sel.liveD, 2) > TODAY ? TODAY : add(sel.liveD, 2)), type: 'Call', text: 'Walked through first visitor results' });
+      if (sel.status === 'Closed won' && !e.status) base.push({ d: wdc(add(sel.liveD || sel.satD, 6) > TODAY ? TODAY : add(sel.liveD || sel.satD, 6)), type: 'Closed won', text: 'Order signed · ' + sel.val });
+      const evs = [...base, ...(e.ev || []).filter((x) => x.type !== 'Sat')].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+      const satKnown = !sel.isNew || sel.hasSat;
+      const updNew = (patch, extra) => { const list = (S.oppNew || []).map((n) => (n.key === sel.key ? { ...n, ...patch } : n)); const nn = list.find((n) => n.key === sel.key); const d = nn.sat || nn.booked, m = S.months.findIndex((mm) => d >= mm.from && d <= mm.to); nn.m = m < 0 ? nn.m : m; this.setState({ oppNew: list, oppM: nn.m, ...(extra || {}) }); };
+      const ROLES = { 'Decision maker': ['#071424', '#fff'], Champion: ['#EFE8FD', '#5400D4'], Influencer: ['#FFF2C2', '#7A5600'], User: ['#EEEEF2', '#4A5260'] };
+      const seedC = sel.isNew || sel.contact === '—' ? [] : [{ name: sel.contact.split(' · ')[0], title: sel.contact.split(' · ')[1] || '', role: 'Decision maker', email: sel.contact.split(' · ')[0].toLowerCase().replace(' ', '.') + '@' + (sel.domain || sel.name.split(' ')[0].toLowerCase() + '-' + (sel.sector || '').split(' ')[0].toLowerCase() + '.co.uk'), phone: '07' + String(700000000 + (sel.name.length * 7919 % 99999999)).slice(0, 9) }];
+      const cl = e.contacts || seedC, nc = { name: '', title: '', role: 'Champion', email: '', phone: '', ...(S.nc || {}) };
+      od = { ...sel, cCount: cl.length, noC: !cl.length && !S.addingC, addingC: !!S.addingC, nc, ncErr: S.ncErr || '',
+        contacts: cl.map((c, k) => ({ c, k })).sort((a, b) => Object.keys(ROLES).indexOf(a.c.role) - Object.keys(ROLES).indexOf(b.c.role) || (a.c.added || 0) - (b.c.added || 0) || a.k - b.k).map(({ c, k }) => ({ ...c, title: c.title || '—', email: c.email || '', phone: c.phone || '', ini: c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), roleBg: ROLES[c.role][0], roleCol: ROLES[c.role][1], del: () => edit({ contacts: cl.filter((_, j) => j !== k) }) })),
+        roleOpts: Object.keys(ROLES).map((v) => ({ v, sel: v === nc.role })),
+        setNc: Object.fromEntries(['name', 'title', 'role', 'email', 'phone'].map((k) => [k, (ev) => this.setState({ nc: { ...nc, [k]: ev.target.value }, ncErr: '' })])),
+        openC: () => this.setState({ addingC: true, nc: null, ncErr: '' }), cancelC: () => this.setState({ addingC: false, nc: null, ncErr: '' }),
+        saveC: () => { if (!nc.name.trim()) return this.setState({ ncErr: 'Add a name.' }); if (nc.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nc.email)) return this.setState({ ncErr: 'Check the email address.' });
+          this.setState({ addingC: false, nc: null, ncErr: '', oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), contacts: [...cl, { ...nc, name: nc.name.trim(), added: Date.now() }] } } }); },
+        bookedD: sel.bookedD, bookedTxt: fmt(sel.bookedD, { weekday: 'short', day: 'numeric', month: 'short' }), today: TODAY,
+        satIn: satKnown ? sel.satD : '', liveIn: sel.liveD || '', liveOff: !satKnown, liveOp: satKnown ? 1 : 0.45,
+        setSat: (ev) => { const v = ev.target.value; const satEd = v ? { status: 'In Play/Live', nextD: '', task: '', prompt: true, ev: [...(e.ev || []).filter((x) => x.type !== 'Sat'), { d: v, type: 'Sat', text: 'Demo sat · status set to In Play/Live' }] } : { prompt: false };
+          if (sel.isNew) updNew({ sat: v, status: v ? 'In Play/Live' : sel.status, ...(sel.liveD && v && sel.liveD < v ? { live: '' } : {}) }, { oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), ...satEd } } });
+          else if (v) { const m0 = S.months[oM]; if (v < m0.from || v > m0.to) return; edit({ satD: v, ...satEd }); } },
+        setLive: (ev) => { const v = ev.target.value; if (sel.isNew) updNew({ live: v }); else edit({ liveD: v }); }, domain: sel.domain || sel.name.split(' ')[0].toLowerCase() + '-' + (sel.sector || '').split(' ')[0].toLowerCase() + '.co.uk', hasRec: !!sel.rec, month: MN[oM], back: () => this.setState({ oppSel: null, addingC: false, upd: false, u: null, notesOpen: false, focus: false }),
+        ...(() => { const open = !!S.upd || !!e.prompt; const u = { expVal: e.expVal ? '£' + e.expVal.toLocaleString('en-GB') : sel.pval ? '£' + sel.pval.toLocaleString('en-GB') : '', closeD: e.closeD || TODAY, cur: e.cur || 'GBP', mVal: e.mVal ? String(e.mVal) : '', term: e.term || '', pay: e.pay || '', reason: e.reason || '', upVal: e.upVal ? '£' + e.upVal.toLocaleString('en-GB') : '', urgency: e.urgency || '', status: e.prompt ? 'In Play/Live' : sel.status, nextD: sel.nextD === '9999' ? '' : sel.nextD, task: sel.task === 'No task set' ? '' : sel.task, val: sel.val === '—' ? '' : sel.val, ...(S.u || {}) };
+          const needNext = u.status !== 'Closed won', needVal = u.status === 'Closed won', needUp = u.status === 'Pledge', needExp = u.status === 'In Play/Live' || u.status === 'Upside';
+          const SEGST = (on) => 'height:40px;padding:0 12px;border-radius:10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (on ? '#007A3D' : '#DCD9E5') + ';background:' + (on ? '#007A3D' : '#fff') + ';color:' + (on ? '#fff' : '#071424');
+          const segs = (key, list) => list.map(([v, label]) => ({ label, on: u[key] === v, st: SEGST(u[key] === v), go: () => this.setState({ u: { ...u, [key]: v }, uErr: '' }) }));
+          const sym = u.cur === 'USD' ? '$' : '£', mv = +String(u.mVal).replace(/[^0-9.]/g, '');
+          const cwExtra = { curSym: sym, curOpts: segs('cur', [['GBP', '£ GBP'], ['USD', '$ USD']]), termOpts: segs('term', [['12', '12 months'], ['24', '24 months']]), payOpts: segs('pay', [['Monthly', 'Monthly'], ['6 Monthly', '6 Monthly'], ['Annual', 'Annual'], ['Upfront', 'Upfront']]),
+            cwSum: mv ? '12M value ' + sym + (mv * 12).toLocaleString('en-GB') + (u.term === '24' ? ' · 24M value ' + sym + (mv * 24).toLocaleString('en-GB') : '') : '' };
+          return { ...cwExtra, tCount: (u.task || '').length, tcCol: (u.task || '').length >= 90 ? '#D10000' : '#8C8AA3', upd: open, showUpdBtn: !open, u, uNeedNext: needNext, uNeedVal: needVal, uNeedUp: needUp, uNeedExp: needExp, uBg: STBG[u.status], uCol: STCOL[u.status], uErr: S.uErr || '', uHasErr: !!S.uErr, canCancel: !e.prompt,
+            stOpts: ['Closed won', 'Pledge', 'Upside', 'In Play/Live', 'Old & Cold'].map((v) => ({ v, sel: v === u.status })),
+            uSet: Object.fromEntries(['status', 'nextD', 'task', 'val', 'reason', 'upVal', 'urgency', 'closeD', 'mVal', 'expVal'].map((k) => [k, (ev) => this.setState({ u: { ...u, [k]: ev.target.value, ...(k === 'status' && ev.target.value !== u.status ? { nextD: '', task: '' } : {}) }, uErr: '' })])),
+            openUpd: () => this.setState({ upd: true, u: null, uErr: '' }), cancelUpd: () => this.setState({ upd: false, u: null, uErr: '' }),
+            saveUpd: () => { if (needNext && (!u.nextD || !u.task.trim())) return this.setState({ uErr: 'Set the next action date and next task/action.' });
+              const vn = mv * 12; if (needVal && (!u.closeD || !mv || !u.term || !u.pay)) return this.setState({ uErr: 'Add date closed, monthly value, term length and payment terms.' });
+              const ev = +String(u.expVal).replace(/[^0-9.]/g, ''); if (needExp && !ev) return this.setState({ uErr: 'Add the expected value.' });
+              const uv = +String(u.upVal).replace(/[^0-9.]/g, ''); if (needUp && (!u.reason.trim() || !u.urgency.trim() || !uv)) return this.setState({ uErr: 'Pledge needs why they’ll buy, why this week, and the pledged value.' });
+              const evAdd = [...(u.status !== sel.status ? [{ d: needVal ? u.closeD : TODAY, type: 'Status change', text: sel.status + ' → ' + u.status }] : []), ...(needNext ? [{ d: TODAY, type: 'Next action', text: fmt(u.nextD, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + u.task.trim() }] : []), ...(needVal ? [{ d: u.closeD, type: 'Closed won', text: sym + mv.toLocaleString('en-GB') + '/month · ' + u.term + ' months' + ' · ' + u.pay + ' payments' }] : []), ...(needUp ? [{ d: TODAY, type: 'Pledge case', text: 'Pledged £' + uv.toLocaleString('en-GB') + ' · Why: ' + u.reason.trim() + ' · This week: ' + u.urgency.trim() }] : [])];
+              this.setState({ upd: false, u: null, uErr: '', oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), status: u.status, nextD: needNext ? u.nextD : '', task: needNext ? u.task.trim() : '', val: needVal ? vn : '', ...(needVal ? { closeD: u.closeD, cur: u.cur, mVal: mv, term: u.term, pay: u.pay } : {}), ...(needUp ? { reason: u.reason.trim(), upVal: uv, urgency: u.urgency.trim(), expVal: uv } : {}), ...(needExp ? { expVal: ev } : {}), prompt: false, ev: [...(e.ev || []), ...evAdd] } } }); } }; })(),
+        ...(() => { const TPL = [['CUSTOMER ICP', ['Regions', 'Industry', 'Details of Size', 'Persona']], ['How do they generate business?', ['Marketing', 'Ad Spend', 'CRM']], ['Current Sales Process', ['Sales Reps', 'AOV']], ['Business Goals / Challenges', ["What's the Focus", 'Mentioned Challenges']], ['How would they use the data?', ['New Business', 'Existing', 'Other & How']]];
+          const tv = e.tpl || {}; let filled = 0, total = 0;
+          const tplSecs = TPL.map(([title, fields]) => { let sf = 0; const rows = fields.map((f) => { const v = tv[f] || '', ok = !!v.trim(); total++; if (ok) { filled++; sf++; }
+            return { label: f, v, rows: Math.max(1, v.split('\n').reduce((n, l) => n + 1 + Math.floor(l.length / 45), 0)), col: ok ? '#071424' : '#D10000', line: ok ? '#E4E2EC' : '#F2C4C4', bg: ok ? '#fff' : '#FFF9F9', dot: ok ? '#1FA34A' : '#E5484D', set: (ev) => this.setState({ oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), tpl: { ...tv, [f]: ev.target.value }, saved: true } } }) }; });
+            const all = sf === fields.length; return { title, rows, done: sf + '/' + fields.length, pillBg: all ? '#E3F5EA' : '#FDECEC', pillCol: all ? '#007A3D' : '#D10000' }; });
+          return { tplSecs, tplCols: [{ secs: [tplSecs[0]] }, { secs: [tplSecs[1], tplSecs[2]] }, { secs: [tplSecs[3], tplSecs[4]] }], tplDone: filled + '/' + total + ' filled', tplPct: Math.round(filled / total * 100) + '%', tplCol: filled === total ? '#007A3D' : '#D10000' }; })(),
+        notesRows: Math.max(3, (e.notes !== undefined ? e.notes : sel.notes0 || '').split('\n').reduce((n, l) => n + 1 + Math.floor(l.length / 70), 0)),
+        focus: !!S.focus, toggleFocus: () => this.setState({ focus: !S.focus }), focusLabel: S.focus ? 'Exit full screen' : 'Full screen', focusIcon: S.focus ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+        notesWrap: S.focus ? 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;min-height:0;background:#fff;padding:24px 40px' : 'display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid #ECEBF1;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:16px 18px',
+        notesOpen: !!S.notesOpen, openNotes: () => this.setState({ notesOpen: true }), closeNotes: () => this.setState({ notesOpen: false }),
+        taskShow: sel.nextD === '9999' ? '' : sel.task, isWon: sel.status === 'Closed won', isUp: sel.status === 'Pledge' && !!e.upVal, upValTxt: e.upVal ? 'Pledged £' + e.upVal.toLocaleString('en-GB') : '', urgTxt: e.urgency || '', reasonTxt: e.reason || '',
+        setStatus: (ev) => { const v = ev.target.value; if (v === sel.status) return; edit({ status: v, ev: [...(e.ev || []), { d: TODAY, type: 'Status change', text: sel.status + ' → ' + v }] }); },
+        nextD: sel.nextD === '9999' ? '' : sel.nextD, setNext: (ev) => edit({ nextD: ev.target.value }), task: sel.task === 'No task set' ? '' : sel.task, setTask: (ev) => edit({ task: ev.target.value }), taskMsg: !e.prompt && sel.nextD !== '9999' && (!sel.task || sel.task === 'No task set'), prompt: !!e.prompt && (sel.nextD === '9999' || !sel.task || sel.task === 'No task set'), taskMissing: sel.nextD !== '9999' && (!sel.task || sel.task === 'No task set'), taskBd: e.prompt && (sel.nextD === '9999' || !sel.task || sel.task === 'No task set') ? '#9B00FF' : sel.nextD !== '9999' && (!sel.task || sel.task === 'No task set') ? '#F2A3A3' : '#ECEBF1', taskBg: e.prompt && (sel.nextD === '9999' || !sel.task || sel.task === 'No task set') ? '#F5EEFF' : '#FAFAFC',
+        valIn: sel.val === '—' ? '' : sel.val, setVal: (ev) => edit({ val: ev.target.value }),
+        notes: e.notes !== undefined ? e.notes : sel.notes0 || '', setNotes: (ev) => edit({ notes: ev.target.value, saved: true }), saved: e.saved ? '✓ Saved' : '',
+        evTypes: ['Call', 'Email', 'Meeting', 'Note'].map((v) => ({ v, sel: v === evType })), setEvType: (ev) => this.setState({ evType: ev.target.value }),
+        evText: S.evText || '', setEvText: (ev) => this.setState({ evText: ev.target.value }),
+        addEv: () => { const t = (this.state.evText || '').trim(); if (!t) return; this.setState({ evText: '', oppEd: { ...OE, [sel.key]: { ...(OE[sel.key] || {}), ev: [...(e.ev || []), { d: TODAY, type: this.state.evType || 'Call', text: t }] } } }); },
+        ...(() => { const ev2 = [...(e.ev || [])]; const lastTo = (st) => { const m = ev2.filter((x) => x.type === 'Status change' && x.text.endsWith('→ ' + st)); return m.length ? m[m.length - 1].d : null; };
+          const satOK = !sel.isNew || sel.hasSat, bs = sel.isNew ? null : sel.baseStatus, lv = sel.liveD;
+          const D = { Booked: sel.bookedD, Sat: satOK ? sel.satD : null, Live: lv || lastTo('In Play/Live'),
+            Upside: lastTo('Upside') || (bs === 'Upside' && lv ? wdc(add(lv, 2) > TODAY ? TODAY : add(lv, 2)) : null),
+            Pledge: lastTo('Pledge') || (bs === 'Pledge' && lv ? wdc(add(lv, 3) > TODAY ? TODAY : add(lv, 3)) : null),
+            Closed: lastTo('Closed won') || (bs === 'Closed won' && !e.status ? wdc(add(lv || sel.satD, 6) > TODAY ? TODAY : add(lv || sel.satD, 6)) : null) };
+          const cold = sel.status === 'Old & Cold', SI = { 'Old & Cold': 2, 'In Play/Live': 2, Upside: 3, Pledge: 4, 'Closed won': 5 }[sel.status]; Object.keys(D).forEach((k, i) => { if (i > 2 && i > SI) D[k] = null; });
+          const keys = Object.keys(D), lastI = keys.reduce((m, k, i) => (D[k] ? i : m), -1);
+          const SC = { Booked: '#071424', Sat: '#9B00FF', Live: '#0E8F6E', Upside: '#E0A800', Pledge: '#5400D4', Closed: '#007A3D' };
+          const LC = { 'In Play/Live': '#8C8AA3', Upside: '#E0A800', Pledge: '#5400D4', 'Closed won': '#007A3D', 'Old & Cold': '#1D5FBF' }[sel.status] || '#5400D4';
+          const steps = keys.map((k, i) => { const on = !!D[k], cur = i === lastI, col = LC;
+            return { label: k, tag: cold && cur ? 'Old & Cold' : '', date: on ? fmt(D[k], { day: 'numeric', month: 'short' }) : '—', dot: on ? col : '#fff', ring: on ? (cur ? '#fff' : col) : '#DCD9E5', shadow: on && cur ? '0 0 0 2px ' + LC : 'none', labCol: on ? '#071424' : '#B9B7C6', dateCol: on ? '#4A5260' : '#C8C6D2',
+              lineL: i === 0 ? 'transparent' : i <= lastI ? LC : '#ECEBF1', lineR: i === keys.length - 1 ? 'transparent' : i < lastI ? LC : '#ECEBF1' }; });
+          const hasNA = sel.nextD !== '9999';
+          return { steps, naBg: hasNA ? '#5400D4' : '#FAFAFC', naBd: hasNA ? '#5400D4' : '#ECEBF1', naCol: hasNA ? '#fff' : '#8C8AA3', naLab: hasNA ? '#C9B4F7' : '#8C8AA3' }; })(),
+        events: evs.map((x) => ({ date: fmt(x.d, { weekday: 'short', day: 'numeric', month: 'short' }), type: x.type, text: x.text, dot: (EVC[x.type] || EVC.Note)[0], ring: (EVC[x.type] || EVC.Note)[1] })) }; }
+    const FL = ['All', 'Closed won', 'Pledge', 'Upside', 'In Play/Live', 'Old & Cold'];
+    const opFilters = FL.map((f) => ({ label: f, n: f === 'All' ? allRows.length : allRows.filter((o) => o.status === f).length, on: oF === f, go: () => this.setState({ oppF: f }), st: 'height:36px;padding:0 14px;border-radius:100px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (oF === f ? '#071424' : '#ECEBF1') + ';background:' + (oF === f ? '#071424' : '#fff') + ';color:' + (oF === f ? '#fff' : '#071424') }));
+    const nd = { name: '', domain: '', li: '', booked: TODAY, rec: '', noRec: false, notes: '', pid: S.role === 'rep' ? S.asRep : Object.keys(S.reps).filter((id) => !S.reps[id].pm)[0], ...(S.nd || {}) };
+    const ndMi = S.months.findIndex((m) => nd.booked >= m.from && nd.booked <= m.to);
+    const setNd = Object.fromEntries(['name', 'domain', 'li', 'booked', 'rec', 'pid', 'notes'].map((k) => [k, (ev) => this.setState({ nd: { ...nd, [k]: ev.target.value }, ndErr: '' })]));
+    const opAdd = { inAdd: !!S.adding, nd, setNd, showRec: !nd.noRec, toggleNoRec: () => this.setState({ nd: { ...nd, noRec: !nd.noRec }, ndErr: '' }), ndErr: S.ndErr || '', hasErr: !!S.ndErr, ndMonth: ndMi >= 0 ? 'Goes into ' + MN[ndMi] + ' (' + fmt(S.months[ndMi].from) + ' – ' + fmt(S.months[ndMi].to) + ')' : 'Outside this business year',
+      ndReps: [{ id: 'mgr', name: 'Me (manager)', sel: nd.pid === 'mgr' }, ...Object.keys(S.reps).filter((id) => !S.reps[id].pm).map((id) => ({ id, name: S.reps[id].name, sel: id === nd.pid }))],
+      openAdd: () => this.setState({ adding: true, addFrom: oM, nd: oM >= 0 && !(TODAY >= S.months[oM].from && TODAY <= S.months[oM].to) ? { booked: S.months[oM].from } : null, ndErr: '', oppSel: null }),
+      cancelAdd: () => this.setState({ adding: false, nd: null, ndErr: '', oppM: S.addFrom == null || S.addFrom < 0 ? null : S.addFrom }),
+      saveAdd: () => { const dm = nd.domain.trim().replace(/^https?:\/\//, '').replace(/^www\./i, '').replace(/\/.*$/, '');
+        if (!nd.name.trim()) return this.setState({ ndErr: 'Add the business name.' });
+        if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(dm)) return this.setState({ ndErr: 'Add a valid domain, e.g. company.co.uk' });
+        if (ndMi < 0) return this.setState({ ndErr: 'Booked date must be inside the business year.' });
+        if (!nd.noRec && !nd.rec.trim()) return this.setState({ ndErr: 'Add the Salesloft recording, or tick “No call recording” and add notes.' });
+        if (!nd.noRec && !/^https?:\/\//i.test(nd.rec.trim())) return this.setState({ ndErr: 'The recording link must start with https://' });
+        if (nd.noRec && !nd.notes.trim()) return this.setState({ ndErr: 'No recording, so notes are required.' });
+        const key = 'new' + Date.now(); this.setState({ oppNew: [...(S.oppNew || []), { name: nd.name.trim(), domain: dm.toLowerCase(), booked: nd.booked, rec: nd.noRec ? '' : nd.rec.trim(), notes0: nd.noRec ? 'Salesloft call recording: none\n\n' + nd.notes.trim() : 'Salesloft call recording: ' + nd.rec.trim() + '\n', pid: nd.pid, status: 'In Play/Live', key, m: ndMi }], adding: false, nd: null, oppM: ndMi, oppSel: key }); } };
+    const op = { ...opAdd, filters: opFilters, rows: allRows, th: 'position:sticky;top:0;z-index:1;background:#FAFAFC;border-bottom:1px solid #ECEBF1;height:44px;padding:0 12px;font-size:12px;font-weight:700;color:#4A5260;text-align:center;white-space:nowrap;', qs: opQs, pickMonth: oM < 0 && !S.adding, inMonth: oM >= 0, inList: oM >= 0 && !sel && !S.adding, inOpp: !!sel && !S.adding, title: S.role === 'rep' || oScope === 'mine' ? 'My opportunities' : 'Team opportunities', isMgrV: S.role !== 'rep', scopes: [['team', 'Team'], ['mine', 'Mine']].map(([k, l]) => ({ label: l, on: oScope === k, go: () => this.setState({ pScope: k, oppSel: null }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (oScope === k ? '#071424' : 'transparent') + ';color:' + (oScope === k ? '#fff' : '#4A5260') })), months: opMonths, totN: opTot.n, totV: '£' + Math.round(opTot.v).toLocaleString('en-GB'),
+      mTitle: oM >= 0 ? MN[oM] + ' opportunities' : '', mSub: oM >= 0 ? opMonths[oM].range + ' · ' + opMonths[oM].n + ' opps · ' + opMonths[oM].l + ' lives · ' + opMonths[oM].v : '', n: oM >= 0 ? opMonths[oM].n : 0, back: () => this.setState({ oppM: null, oppF: 'All', oppSel: null, adding: false }) };
+    const navSt = (on) => 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:38px;padding:0 10px;margin:1px 0;border:0;outline:none;border-radius:9px;font:inherit;font-size:14px;font-weight:' + (on ? 700 : 500) + ';cursor:pointer;background:' + (on ? 'rgba(155,0,255,.22)' : 'transparent') + ';color:' + (on ? '#fff' : '#B9B3C9');
+    const page = (S.page === 'setup' && S.role !== 'mgr') || (S.page === 'log' && S.role === 'mgr') ? 'dash' : S.page;
+    const navKey = S.navSec || (['sales', 'pipe', 'opp'].includes(page) ? 'sales' : page === 'dev' ? 'dev' : 'pro');
+    return { dev, isDev: page === 'dev', devNav: DEV_CATS.map(([k, l, ic]) => ({ label: l, icon: ic, cur: page === 'dev' && devCat === k ? 'page' : 'false', st: navSt(page === 'dev' && devCat === k), go: () => this.setState({ page: 'dev', devCat: k }) })), navDev: navKey === 'dev', openDev: () => this.setState({ navSec: navKey === 'dev' ? 'none' : 'dev' }), navDevBg: navKey === 'dev' ? '#fff' : '#B9B3C9', navDevRot: navKey === 'dev' ? '0deg' : '-90deg', tl, isTlog: page === 'tlog', goTlog: () => this.setState({ page: 'tlog' }), tlogCur: page === 'tlog' ? 'page' : 'false', tlogSt: navSt(page === 'tlog'), navPro: navKey === 'pro', navSales: navKey === 'sales', openPro: () => this.setState({ navSec: navKey === 'pro' ? 'none' : 'pro' }), openSales: () => this.setState({ navSec: navKey === 'sales' ? 'none' : 'sales' }),
+      navProBg: navKey === 'pro' ? '#fff' : '#B9B3C9', navSalesBg: navKey === 'sales' ? '#fff' : '#B9B3C9', navProRot: navKey === 'pro' ? '0deg' : '-90deg', navSalesRot: navKey === 'sales' ? '0deg' : '-90deg',
+      viewOpts: [{ id: 'mgr', name: 'My view (manager)', sel: S.role !== 'rep' }, ...PEOPLE.map((p) => ({ id: p.id, name: p.name, sel: S.role === 'rep' && S.asRep === p.id }))],
+      pickView: (e) => { const v = e.target.value; if (v === 'mgr') this.setState({ role: 'mgr' }); else this.setState({ role: 'rep', asRep: v, page: S.page === 'setup' ? 'dash' : S.page }); },
+      backToMe: () => this.setState({ role: 'mgr' }), viewName: (S.reps[S.asRep] || PEOPLE.find((p) => p.id === S.asRep) || {}).name || 'Rep',
+      showUpd: !!sel && !!od.upd && (page === 'opp' || page === 'pipe'), pipe, isPipe: page === 'pipe', goPipe: () => this.setState({ page: 'pipe' }), pipeCur: page === 'pipe' ? 'page' : 'false', pipeSt: navSt(page === 'pipe'), contentPad: page === 'opp' && sel && !S.adding ? '20px 32px 32px' : '20px max(32px, calc((100% - 1360px) / 2)) 32px', op, od, isOpp: page === 'opp', goOpp: () => this.setState({ page: 'opp', oppM: null, oppSel: null, adding: false }), oppCur: page === 'opp' ? 'page' : 'false', oppSt: navSt(page === 'opp'), crumbs: (() => { const root = page === 'dev' ? 'Training' : page === 'tlog' ? 'Prospecting' : page === 'sales' || page === 'opp' || page === 'pipe' ? 'Sales' : page === 'setup' ? 'Setup' : 'Prospecting', leaf = page === 'dash' || page === 'sales' ? 'Dashboard' : page === 'log' ? 'Log my numbers' : page === 'opp' ? 'Opportunities' : page === 'pipe' ? 'Pipeline' : page === 'tlog' ? 'Team numbers' : page === 'dev' ? (dev.title || 'Library') : 'Setup'; const L = [{ label: root }, { label: leaf, go: page === 'opp' && oM >= 0 ? () => this.setState({ oppM: null, oppSel: null }) : null }]; if (page === 'opp' && S.adding) { L[1].go = () => this.setState({ adding: false, nd: null, oppM: null }); L.push({ label: 'New opportunity' }); } else if (page === 'opp' && oM >= 0) L.push({ label: MN[oM], go: sel ? () => this.setState({ oppSel: null }) : null }); if (page === 'opp' && sel && !S.adding) L.push({ label: sel.name }); return L.map((c, k) => { const last = k === L.length - 1, link = !!c.go; return { label: c.label, sep: k > 0, link, plain: !link, go: c.go || (() => {}), col: last ? '#071424' : '#8C8AA3', fw: last ? 700 : 400 }; }); })(), sl, pl, isSales: page === 'sales', goSales: () => this.setState({ page: 'sales' }), salesCur: page === 'sales' ? 'page' : 'false', salesSt: navSt(page === 'sales'), showMgrTabs: false, convOn: conv, toggleConv: () => this.setState({ convOn: !conv }), convTrack: conv ? '#5400D4' : '#D5D3DC', convKnob: conv ? '16px' : '2px', convWord: conv ? 'on' : 'off', cardMax: S.role === 'rep' ? 'calc(100vh - 470px)' : 'calc(100vh - 380px)', tyr, tt, rp, ed, suNav, xp, suExp: suTab === 'exp', suSexp: suTab === 'exp', sx, suYear: suTab === 'year', suReps: suTab === 'reps', su, isSetup: page === 'setup', goSetup: () => this.setState({ page: 'setup', ySel: null, tYear: null, xYear: null }), setupCur: page === 'setup' ? 'page' : 'false', setupSt: navSt(page === 'setup'), myHead, myRows, myTabs, myNote, isRep: S.role === 'rep', isMgr: S.role === 'mgr', dashTitle: S.role === 'rep' ? 'My prospecting' : 'Team prospecting metrics', dashSub: S.role === 'rep' ? '' : 'Click a period to open its leaderboard, ranked by sats.', head, rows, views, tabs, roles, tabNote, lg, isDash: page === 'dash', isLog: page === 'log',
+      goDash: () => this.setState({ page: 'dash' }), goLog: () => this.setState({ page: 'log' }), dashCur: page === 'dash' ? 'page' : 'false', logCur: page === 'log' ? 'page' : 'false', dashSt: navSt(page === 'dash'), logSt: navSt(page === 'log'),
+      crumb: page === 'dash' ? 'Dashboard' : page === 'log' ? 'Log my numbers' : page === 'sales' ? 'Dashboard' : 'Setup', crumbRoot: page === 'sales' ? 'Sales' : page === 'setup' ? 'Setup' : 'Prospecting', roleLabel: this.auth && this.auth.role === 'rep' ? 'Sales rep' : S.role === 'mgr' ? 'Sales manager' : 'Rep view', meName: (this.auth && this.auth.name) || 'Team manager', meIni: ((this.auth && this.auth.name) || 'Team manager').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), meEmail: (this.auth && this.auth.email) || '', signOut: () => this.auth && this.auth.signOut(), canSwitch: !this.auth || this.auth.role === 'mgr', viewBanner: S.role === 'rep' && (!this.auth || this.auth.role === 'mgr'), asRep: S.asRep, pickRep: (e) => this.setState({ asRep: e.target.value, edits: this.state.edits }), repOpts: PEOPLE.map((p) => ({ id: p.id, name: p.name })),
+      todayLabel: fmt(TODAY, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + MN[cm] + ' · Week ' + this.weekOf(TODAY) };
+  }
+}
+
+export { Component };

@@ -1,0 +1,21 @@
+{
+  "name": "sales-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "design": "python3 scripts/build_from_design.py",
+    "test": "node test/smoke.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "preact": "^10.24.0"
+  },
+  "devDependencies": {
+    "preact-render-to-string": "^6.8.4",
+    "vite": "^5.4.0"
+  }
+}
