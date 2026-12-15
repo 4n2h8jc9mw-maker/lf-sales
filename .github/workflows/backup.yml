@@ -1,0 +1,26 @@
+# Nightly off-site backup of the whole database (kept for 90 days).
+# Setup once: GitHub repo → Settings → Secrets and variables → Actions →
+# New repository secret  SUPABASE_DB_URL  = the "Session pooler" connection string
+# from Supabase (Connect button), with your database password filled in.
+name: Nightly database backup
+on:
+  schedule:
+    - cron: '17 2 * * *'   # 02:17 UTC every night
+  workflow_dispatch: {}     # "Run workflow" button for a backup on demand
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    container: postgres:17
+    steps:
+      - name: Dump database
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          test -n "$DB_URL" || { echo "Add the SUPABASE_DB_URL secret first"; exit 1; }
+          pg_dump "$DB_URL" --schema=public --no-owner --no-privileges -Fc -f backup-$(date +%F).dump
+          ls -la backup-*.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup-*.dump
+          retention-days: 90

@@ -41,6 +41,19 @@ They can sign in with that email straight away. If you set a rep's status to **L
 | Manager | Everything; can "View as" any rep | Everything, including Setup and targets |
 | Rep | Their own dashboard and deals, plus team leaderboards | Their own daily numbers, deals and deal updates |
 
+## Your data is protected
+| Risk | Protection |
+|---|---|
+| Someone overwrites or deletes a deal, log or setting | Every change is copied to `records_history` first. Ask Claude, or run `select public.restore_record(<id>);` in the SQL Editor |
+| A glitch tries to wipe lots of data | The app refuses any save that would delete more than 20% of records |
+| Settings (reps, targets, business year) | Can be changed but never deleted |
+| Wi-fi drops mid-save | The app retries automatically, saves as soon as you're back online, and warns before you close the tab with unsaved changes |
+| Supabase itself loses data | Nightly off-site backup via GitHub Actions, kept 90 days (one-time setup below) |
+
+**Turn on nightly backups (one time):** in Supabase click **Connect** and copy the **Session pooler** connection string, then put your database password into it. In GitHub go to **Settings → Secrets and variables → Actions → New repository secret**, name it `SUPABASE_DB_URL` and paste. To test it, go to **Actions → Nightly database backup → Run workflow**.
+
+⚠️ Free Supabase projects **pause after 7 days with no use**. Your data is kept and you can resume from the dashboard, and daily use keeps it awake. Upgrading to Pro ($25/month) adds Supabase's own daily backups.
+
 ## Good to know
 - **Email limits:** Supabase's built-in email sender only allows a few sign-in emails per hour. Before the whole team starts using it, connect your own email sender in **Authentication → Emails → SMTP Settings** (e.g. Resend or your company's mail server).
 - **New business year:** the business months are set up for 2026. Add 2027 in **Setup → Business year** before 28 December.

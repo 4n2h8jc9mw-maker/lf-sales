@@ -32,7 +32,7 @@ export function fromRows(rows) {
 export function startSync({ supabase, comp, teamId, me, rows, onStatus }) {
   const last = new Map();
   for (const r of rows) last.set(r.kind + '|' + r.rkey, JSON.stringify(r.data));
-  let timer = null, busy = false, again = false;
+  let timer = null, busy = false, again = false, retryMs = 5000, dirty = false;
   const canWrite = (r) => me.role === 'manager' || (REP_KINDS.has(r.kind) && r.owner === me.pid);
 
   async function flush() {
@@ -42,7 +42,9 @@ export function startSync({ supabase, comp, teamId, me, rows, onStatus }) {
       const cur = toRecords(comp.state), ups = [], dels = [];
       for (const [k, r] of cur) { const j = JSON.stringify(r.data); if (last.get(k) !== j && canWrite(r)) ups.push({ ...r, j, k }); }
       for (const k of last.keys()) if (!cur.has(k)) { const [kind, ...rest] = k.split('|'); const rkey = rest.join('|'); dels.push({ kind, rkey, k }); }
-      if (!ups.length && !dels.length) return;
+      if (!ups.length && !dels.length) { dirty = false; return; }
+      // Safety: never let one save wipe a large part of the data (e.g. after a glitch).
+      if (dels.length > 5 && dels.length > last.size * 0.2) { dirty = true; onStatus('error', 'Blocked: this would delete ' + dels.length + ' items. Reload the page; nothing was deleted.'); return; }
       onStatus('saving');
       if (ups.length) {
         const { error } = await supabase.from('records').upsert(ups.map((r) => ({ team_id: teamId, kind: r.kind, rkey: r.rkey, owner: r.owner, data: r.data, updated_at: new Date().toISOString() })), { onConflict: 'team_id,kind,rkey' });
@@ -55,9 +57,11 @@ export function startSync({ supabase, comp, teamId, me, rows, onStatus }) {
         last.delete(d.k);
       }
       if (ups.some((r) => r.kind === 'setting' && r.rkey === 'reps') && me.role === 'manager') await syncMembers();
-      onStatus('saved');
+      dirty = false; retryMs = 5000; onStatus('saved');
     } catch (err) {
-      console.error(err); onStatus('error', err.message || String(err));
+      console.error(err); dirty = true;
+      onStatus('error', (navigator.onLine === false ? 'You’re offline. ' : '') + (err.message || String(err)) + ' · retrying…');
+      clearTimeout(timer); timer = setTimeout(flush, retryMs); retryMs = Math.min(retryMs * 2, 60000);
     } finally {
       busy = false;
       if (again) { again = false; schedule(); }
@@ -76,9 +80,10 @@ export function startSync({ supabase, comp, teamId, me, rows, onStatus }) {
     for (const x of have || []) if (!keep.has(x.email)) await supabase.from('members').delete().match({ email: x.email, team_id: teamId });
   }
 
-  function schedule() { clearTimeout(timer); timer = setTimeout(flush, 600); }
+  function schedule() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 600); }
+  window.addEventListener('online', () => { if (dirty) flush(); });
   comp.onChange(schedule);
-  window.addEventListener('beforeunload', (e) => { if (timer || busy) { flush(); e.preventDefault(); } });
+  window.addEventListener('beforeunload', (e) => { if (dirty || busy) { flush(); e.preventDefault(); e.returnValue = ''; } });
 
   // Live updates from teammates.
   supabase.channel('records-' + teamId)

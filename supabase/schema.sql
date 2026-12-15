@@ -97,6 +97,69 @@ do $$ begin
   alter publication supabase_realtime add table public.records;
 exception when duplicate_object then null; end $$;
 
+-- ---------- never lose data: full history of every change ----------
+-- Every save, overwrite and delete is copied here first, so any past version
+-- of a deal, log or setting can be restored. Only the manager can read it;
+-- nobody can edit or delete it from the app.
+create table if not exists public.records_history (
+  id bigserial primary key,
+  team_id uuid not null,
+  kind text not null,
+  rkey text not null,
+  owner text,
+  data jsonb,
+  op text not null check (op in ('INSERT', 'UPDATE', 'DELETE')),
+  changed_at timestamptz not null default now(),
+  changed_by uuid default auth.uid(),
+  changed_by_email text default lower(auth.jwt() ->> 'email')
+);
+create index if not exists records_history_lookup on public.records_history (team_id, kind, rkey, changed_at desc);
+
+create or replace function public.records_audit() returns trigger
+  language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    insert into public.records_history (team_id, kind, rkey, owner, data, op) values (old.team_id, old.kind, old.rkey, old.owner, old.data, 'DELETE');
+    return old;
+  end if;
+  insert into public.records_history (team_id, kind, rkey, owner, data, op) values (new.team_id, new.kind, new.rkey, new.owner, new.data, tg_op);
+  return new;
+end $$;
+drop trigger if exists records_audit on public.records;
+create trigger records_audit after insert or update or delete on public.records
+  for each row execute function public.records_audit();
+
+alter table public.records_history enable row level security;
+drop policy if exists "history: manager reads" on public.records_history;
+create policy "history: manager reads" on public.records_history for select to authenticated
+  using (team_id = public.my_team() and public.my_role() = 'manager');
+grant select on public.records_history to authenticated;
+revoke insert, update, delete on public.records_history from authenticated, anon;
+
+-- Settings (reps, targets, business year…) can be changed but never deleted.
+drop policy if exists "records: delete" on public.records;
+create policy "records: delete" on public.records for delete to authenticated
+  using (kind <> 'setting' and team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log') and owner = public.my_pid())));
+
+-- Restore any past version (manager only):  select public.restore_record(<history id>);
+create or replace function public.restore_record(hid bigint) returns void
+  language plpgsql security definer set search_path = public as $$
+declare h public.records_history;
+begin
+  select * into h from public.records_history where id = hid;
+  if h.id is null or h.team_id is distinct from public.my_team() or public.my_role() is distinct from 'manager' then
+    raise exception 'not allowed';
+  end if;
+  insert into public.records (team_id, kind, rkey, owner, data) values (h.team_id, h.kind, h.rkey, h.owner, h.data)
+  on conflict (team_id, kind, rkey) do update set data = excluded.data, owner = excluded.owner, updated_at = now();
+end $$;
+revoke execute on function public.restore_record(bigint) from anon;
+
+-- Lock helper functions to signed-in users only.
+revoke execute on function public.my_team(), public.my_role(), public.my_pid(), public.records_audit(), public.restore_record(bigint) from public, anon;
+revoke execute on function public.records_audit() from authenticated;
+grant execute on function public.my_team(), public.my_role(), public.my_pid(), public.restore_record(bigint) to authenticated;
+
 -- ---------- your team and manager login ----------
 do $$
 declare t uuid;
