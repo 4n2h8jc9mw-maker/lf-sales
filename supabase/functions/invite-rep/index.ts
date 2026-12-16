@@ -29,8 +29,18 @@ Deno.serve(async (req) => {
     const redirectTo = String(body.redirectTo || '');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid work email first.' }, 400);
 
-    const { data: rep } = await admin.from('members').select('role').eq('email', email).eq('team_id', me.team_id).maybeSingle();
-    if (!rep || rep.role !== 'rep') return json({ error: 'Save this rep with their email first, then send the invite.' }, 400);
+    let created = false;
+    let { data: rep } = await admin.from('members').select('role, team_id').eq('email', email).maybeSingle();
+    if (rep && rep.team_id !== me.team_id) return json({ error: 'That email is already on another team.' }, 400);
+    if (rep && rep.role !== 'rep') return json({ error: 'That email belongs to a manager.' }, 400);
+    if (!rep) {
+      // New rep: add them to the team now (only happens once the invite is being sent).
+      const pid = String(body.pid || '').trim(), name = String(body.name || '').trim();
+      if (!pid || !name) return json({ error: 'Enter their name and email first.' }, 400);
+      const { error: insErr } = await admin.from('members').insert({ email, team_id: me.team_id, pid, role: 'rep', name });
+      if (insErr) return json({ error: insErr.message }, 400);
+      rep = { role: 'rep', team_id: me.team_id }; created = true;
+    }
 
     // 1) Try to email them.
     if (action === 'invite') {
@@ -45,7 +55,7 @@ Deno.serve(async (req) => {
     // 2) Email not possible: hand back a one-time link instead.
     let g = await admin.auth.admin.generateLink({ type: action === 'invite' ? 'invite' : 'recovery', email, options: { redirectTo } });
     if (g.error && action === 'invite') g = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
-    if (g.error) return json({ error: g.error.message }, 400);
+    if (g.error) { if (created) await admin.from('members').delete().eq('email', email); return json({ error: g.error.message }, 400); }
     return json({ sent: false, link: g.data.properties?.action_link, mode: action });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);

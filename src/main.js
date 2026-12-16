@@ -57,8 +57,8 @@ if (!URL || !KEY) {
     };
   });
 
-  const invite = async (email, action) => {
-    const { data, error } = await supabase.functions.invoke('invite-rep', { body: { email, action, redirectTo: window.location.origin + window.location.pathname } });
+  const invite = async (email, action, extra = {}) => {
+    const { data, error } = await supabase.functions.invoke('invite-rep', { body: { email, action, pid: extra.pid, name: extra.name, redirectTo: window.location.origin + window.location.pathname } });
     if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} return { error: m }; }
     return data;
   };

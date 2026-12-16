@@ -63,12 +63,27 @@ class Component extends DCLogic {
   monthOf(s) { return this.state.months.findIndex((m) => s >= m.from && s <= m.to); }
   weekOf(s) { return Math.floor(Math.round((pd(s) - pd(this.state.months[0].from)) / 864e5) / 7) + 1; }
   curYear() { const base = DEF_MONTHS[11].to.slice(0, 4), all = { [base]: this.state.months, ...this.state.years }; return Object.keys(all).find((y) => all[y][0].from <= TODAY && all[y][11].to >= TODAY) || base; }
+  async createRep() {
+    const n = this.state.newRep || {}, name = (n.name || '').trim(), email = (n.email || '').trim().toLowerCase();
+    if (!name) return this.setState({ newRepErr: 'Enter their full name.' });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return this.setState({ newRepErr: 'Enter a valid work email.' });
+    if (Object.values(this.state.reps).some((x) => (x.email || '').toLowerCase() === email)) return this.setState({ newRepErr: 'Someone on the team already uses that email.' });
+    const id = 'r' + Date.now().toString(36);
+    const rep = { name, email, campaign: CAMPAIGNS[0], start: n.start || TODAY, leave: '', status: 'Ramping', de: 50, dc: 40, dcn: 8, rev: Array(12).fill(0) };
+    if (!this.auth || !this.auth.invite) { return this.setState({ reps: { ...this.state.reps, [id]: rep }, newRep: null, editRep: id, inv: { id, msg: 'Rep created. Invites are sent from the live app.' } }); }
+    this.setState({ newRepBusy: true, newRepErr: '' });
+    let res;
+    try { res = await this.auth.invite(email, 'invite', { pid: id, name }); } catch (e) { res = { error: String(e.message || e) }; }
+    if (!res || res.error) return this.setState({ newRepBusy: false, newRepErr: (res && res.error) || 'Couldn’t send the invite. Nothing was saved.' });
+    this.setState({ reps: { ...this.state.reps, [id]: rep }, newRep: null, newRepBusy: false, editRep: id,
+      inv: res.sent ? { id, msg: 'Invite emailed to ' + email + '. They click the link and choose a password.' } : { id, link: res.link, msg: 'Rep created. Email couldn’t be sent from here yet, so copy their personal link and send it to them. It works once.' } });
+  }
   async inviteRep(id, email, action) {
     if (!email) return this.setState({ inv: { id, err: true, msg: 'Add their work email first.' } });
     if (!this.auth || !this.auth.invite) return this.setState({ inv: { id, err: true, msg: 'Invites work in the live app.' } });
     this.setState({ inv: { id, busy: true, msg: action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
     try {
-      const res = await this.auth.invite(email, action);
+      const res = await this.auth.invite(email, action, { pid: id, name: (this.state.reps[id] || {}).name || '' });
       if (res.error) return this.setState({ inv: { id, err: true, msg: res.error } });
       if (res.sent) return this.setState({ inv: { id, msg: (action === 'reset' ? 'Reset email sent to ' : 'Invite emailed to ') + email + '. They click the link and choose a password.' } });
       this.setState({ inv: { id, link: res.link, msg: 'Email couldn’t be sent from here yet, so here’s their personal link. Copy it and send it to them. It works once.' } });
@@ -316,7 +331,7 @@ class Component extends DCLogic {
     const rp = {
       count: String(Object.keys(S.reps).filter((id) => !S.reps[id].pm).length), monthHead: (isBase ? MN[cm].slice(0, 3) : 'Jan') + ' revenue target',
       rows: Object.keys(S.reps).sort((a, b) => (S.reps[b].pm ? 1 : 0) - (S.reps[a].pm ? 1 : 0)).map((id) => { const r = S.reps[id], on = S.editRep === id; return { name: r.name || 'New rep', pm: !!r.pm, pmTag: (r.stints || []).some((t) => !t.to || t.to >= TODAY) ? 'Manager · in team target' : 'Manager · not in team target', ini: ini(r.name), email: r.email || '–', start: r.start ? fmt(r.start, { day: 'numeric', month: 'short', year: 'numeric' }) : '–', mt: gbp(tgt(r, isBase ? cm : 0)), yt: gbp(sum(MN.map((_, i) => tgt(r, i)))), leave: r.leave ? fmt(r.leave, { day: 'numeric', month: 'short', year: 'numeric' }) : '—', why: r.leave ? (r.why || 'Performance') : '', leaveCol: r.leave ? '#D10000' : '#B9B3C9', leaveW: r.leave ? 700 : 400, st: on ? 'background:#FAF7FF;' : '', editLabel: on ? 'Editing' : 'Edit', edit: () => this.setState({ editRep: on ? null : id }) }; }),
-      add: () => { const id = 'r' + Date.now().toString(36); this.setState({ reps: { ...S.reps, [id]: { name: '', email: '', campaign: CAMPAIGNS[0], start: TODAY, leave: '', status: 'Ramping', de: 50, dc: 40, dcn: 8, rev: Array(12).fill(0) } }, editRep: id }); }
+      add: () => this.setState({ newRep: { name: '', email: '', start: TODAY }, newRepErr: '', newRepBusy: false, editRep: null })
     };
     const er = S.editRep && S.reps[S.editRep];
     const ed = { open: !!er };
@@ -332,6 +347,8 @@ class Component extends DCLogic {
         invCol: S.inv && S.inv.id === id && S.inv.err ? '#D10000' : '#007A3D',
         sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'),
         copyLink: () => { try { navigator.clipboard.writeText(S.inv.link); this.setState({ inv: { ...S.inv, msg: 'Link copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
+        accAll: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? 'true' : 'false', accAllTrack: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? '#5400D4' : '#D5D3DC', accAllKnob: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? '19px' : '3px',
+        toggleAll: () => { const all = ACC_TABS.every(([k]) => (er.access || {})[k] !== false); upd(id, { access: Object.fromEntries(ACC_TABS.map(([k]) => [k, !all])) }); },
         showAccess: !er.pm, access: ACC_TABS.filter(([k]) => k !== 'tlog').map(([k, label]) => { const on = (er.access || {})[k] !== false; return { label, on: on ? 'true' : 'false', track: on ? '#5400D4' : '#D5D3DC', knob: on ? '19px' : '3px', state: on ? 'Can see' : 'Hidden', stCol: on ? '#007A3D' : '#8C8AA3', toggle: () => upd(id, { access: { ...(er.access || {}), [k]: !on } }) }; }), reasons: ['Performance', 'Moved to another campaign'] });
       ['name', 'email', 'start', 'leave', 'why', 'campaign', 'status'].forEach((k) => { ed[k] = k === 'why' ? (er.why || 'Performance') : er[k]; ed['set_' + k] = (e) => upd(id, { [k]: e.target.value }); });
       ['de', 'dc', 'dcn'].forEach((k) => { ed[k] = String(er[k]); ed['set_' + k] = (e) => upd(id, { [k]: Math.max(0, +e.target.value || 0) }); });
@@ -594,7 +611,11 @@ class Component extends DCLogic {
     const page0 = (S.page === 'setup' && S.role !== 'mgr') || (S.page === 'log' && S.role === 'mgr') ? 'dash' : S.page;
     const page = can(page0) ? page0 : ((ACC_TABS.find(([k]) => can(k)) || ['none'])[0]);
     const navKey = S.navSec || (['sales', 'pipe', 'opp'].includes(page) ? 'sales' : page === 'dev' ? 'dev' : 'pro');
-    return { canDash: can('dash'), canLog: can('log'), canSales: can('sales'), canPipe: can('pipe'), canOpp: can('opp'), canDev: can('dev'), canPro: can('dash') || can('log') || S.role !== 'rep', canSalesSec: can('sales') || can('pipe') || can('opp'), noAccess: page === 'none',
+    const nrp = S.newRep;
+    const newRep = { open: !!nrp, name: nrp ? nrp.name : '', email: nrp ? nrp.email : '', start: nrp ? nrp.start : '', err: S.newRepErr || '', hasErr: !!S.newRepErr, busy: !!S.newRepBusy, btn: S.newRepBusy ? 'Creating…' : 'Create rep and send invite',
+      set: Object.fromEntries(['name', 'email', 'start'].map((k) => [k, (e) => this.setState({ newRep: { ...this.state.newRep, [k]: e.target.value }, newRepErr: '' })])),
+      cancel: () => this.setState({ newRep: null, newRepErr: '' }), create: () => this.createRep() };
+    return { newRep, canDash: can('dash'), canLog: can('log'), canSales: can('sales'), canPipe: can('pipe'), canOpp: can('opp'), canDev: can('dev'), canPro: can('dash') || can('log') || S.role !== 'rep', canSalesSec: can('sales') || can('pipe') || can('opp'), noAccess: page === 'none',
       dev, isDev: page === 'dev', devNav: DEV_CATS.map(([k, l, ic]) => ({ label: l, icon: ic, cur: page === 'dev' && devCat === k ? 'page' : 'false', st: navSt(page === 'dev' && devCat === k), go: () => this.setState({ page: 'dev', devCat: k }) })), navDev: navKey === 'dev', openDev: () => this.setState({ navSec: navKey === 'dev' ? 'none' : 'dev' }), navDevBg: navKey === 'dev' ? '#fff' : '#B9B3C9', navDevRot: navKey === 'dev' ? '0deg' : '-90deg', tl, isTlog: page === 'tlog', goTlog: () => this.setState({ page: 'tlog' }), tlogCur: page === 'tlog' ? 'page' : 'false', tlogSt: navSt(page === 'tlog'), navPro: navKey === 'pro', navSales: navKey === 'sales', openPro: () => this.setState({ navSec: navKey === 'pro' ? 'none' : 'pro' }), openSales: () => this.setState({ navSec: navKey === 'sales' ? 'none' : 'sales' }),
       navProBg: navKey === 'pro' ? '#fff' : '#B9B3C9', navSalesBg: navKey === 'sales' ? '#fff' : '#B9B3C9', navProRot: navKey === 'pro' ? '0deg' : '-90deg', navSalesRot: navKey === 'sales' ? '0deg' : '-90deg',
       viewOpts: [{ id: 'mgr', name: 'My view (manager)', sel: S.role !== 'rep' }, ...PEOPLE.map((p) => ({ id: p.id, name: p.name, sel: S.role === 'rep' && S.asRep === p.id }))],
