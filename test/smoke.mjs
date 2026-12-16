@@ -1,10 +1,10 @@
 import { readFileSync } from 'fs';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { renderToTree } from '/home/claude/sales-tracker/src/dc.js';
-import { Component } from '/home/claude/sales-tracker/src/component.js';
-import { toRecords, fromRows } from '/home/claude/sales-tracker/src/sync.js';
-const tpl = readFileSync('/home/claude/sales-tracker/src/template.html','utf8');
+import { renderToTree } from '../src/dc.js';
+import { Component } from '../src/component.js';
+import { toRecords, fromRows } from '../src/sync.js';
+const tpl = readFileSync(new URL('../src/template.html', import.meta.url),'utf8');
 const out = (c, label) => { const v = c.renderVals(); const html = renderToString(h('div', null, ...renderToTree(tpl, v))); console.log(label.padEnd(28), html.length, /undefined|NaN|\[object/.test(html.replace(/<[^>]*>/g,'')) ? 'BAD TEXT' : 'ok'); return html; };
 for (const role of ['mgr','rep']) {
   const c = new Component({}); c.auth = { role, pid: role==='mgr'?'mgr':'r1', name: role==='mgr'?'Alex Manager':'Rita Rep', email:'x@y.com', signOut(){} };
