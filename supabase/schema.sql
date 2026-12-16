@@ -75,7 +75,7 @@ create policy "members: manager removes reps" on public.members for delete to au
 -- The manager can write everything, including settings and targets.
 drop policy if exists "records: read team" on public.records;
 create policy "records: read team" on public.records for select to authenticated
-  using (team_id = public.my_team());
+  using (team_id = public.my_team() and (kind not in ('note', 'call') or public.my_role() = 'manager' or owner = public.my_pid()));
 drop policy if exists "records: write" on public.records;
 create policy "records: write" on public.records for insert to authenticated
   with check (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())));

@@ -10,7 +10,7 @@ export function toRecords(st) {
   for (const o of st.oppNew || []) { ownerOf[o.key] = o.pid; put('opp', o.key, o.pid, o); }
   for (const [k, e] of Object.entries(st.oppEd || {})) if (e) put('oppEd', k, ownerOf[k] || null, e);
   for (const [pid, days] of Object.entries(st.edits || {})) for (const [d, v] of Object.entries(days || {})) if (v) put('log', pid + '|' + d, pid, v);
-  for (const c of st.calls || []) put('call', c.id, c.by || null, c);
+  for (const c of st.calls || []) put('call', c.id, (c.pid && c.pid !== 'mgr' ? c.pid : c.by) || null, c);
   for (const [k, v] of Object.entries(st.callNotes || {})) if (v) put('note', k, k.split('|')[1] || null, v);
   for (const k of SETTINGS) if (st[k] !== undefined) put('setting', k, null, st[k]);
   return out;
