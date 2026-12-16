@@ -26,7 +26,7 @@ create table if not exists public.members (
 -- daily numbers ('log') and settings ('setting'). One row per item.
 create table if not exists public.records (
   team_id uuid not null references public.teams(id) on delete cascade,
-  kind text not null check (kind in ('opp', 'oppEd', 'log', 'setting', 'note')),
+  kind text not null check (kind in ('opp', 'oppEd', 'log', 'setting', 'note', 'call')),
   rkey text not null,
   owner text,                              -- the rep's pid for deals and logs
   data jsonb not null,
@@ -78,14 +78,14 @@ create policy "records: read team" on public.records for select to authenticated
   using (team_id = public.my_team());
 drop policy if exists "records: write" on public.records;
 create policy "records: write" on public.records for insert to authenticated
-  with check (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note') and owner = public.my_pid())));
+  with check (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())));
 drop policy if exists "records: update" on public.records;
 create policy "records: update" on public.records for update to authenticated
-  using (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note') and owner = public.my_pid())))
-  with check (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note') and owner = public.my_pid())));
+  using (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())))
+  with check (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())));
 drop policy if exists "records: delete" on public.records;
 create policy "records: delete" on public.records for delete to authenticated
-  using (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note') and owner = public.my_pid())));
+  using (team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())));
 
 grant select on public.teams to authenticated;
 grant select, insert, update, delete on public.members, public.records to authenticated;
@@ -139,7 +139,7 @@ revoke insert, update, delete on public.records_history from authenticated, anon
 -- Settings (reps, targets, business year…) can be changed but never deleted.
 drop policy if exists "records: delete" on public.records;
 create policy "records: delete" on public.records for delete to authenticated
-  using (kind <> 'setting' and team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note') and owner = public.my_pid())));
+  using (kind <> 'setting' and team_id = public.my_team() and (public.my_role() = 'manager' or (kind in ('opp', 'oppEd', 'log', 'note', 'call') and owner = public.my_pid())));
 
 -- Restore any past version (manager only):  select public.restore_record(<history id>);
 create or replace function public.restore_record(hid bigint) returns void
