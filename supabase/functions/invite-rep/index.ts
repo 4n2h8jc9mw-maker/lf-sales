@@ -1,0 +1,53 @@
+// Manager-only: invite a rep (they get an email and set their own password),
+// or send a password-reset link. If the email can't be sent, the link is
+// returned so the manager can pass it on another way.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  try {
+    const url = Deno.env.get('SUPABASE_URL')!;
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data: who, error: whoErr } = await admin.auth.getUser(token);
+    if (whoErr || !who.user?.email) return json({ error: 'Please sign in again.' }, 401);
+
+    const { data: me } = await admin.from('members').select('team_id, role').eq('email', who.user.email.toLowerCase()).maybeSingle();
+    if (!me || me.role !== 'manager') return json({ error: 'Only a manager can invite reps.' }, 403);
+
+    const body = await req.json().catch(() => ({}));
+    const email = String(body.email || '').trim().toLowerCase();
+    const action = body.action === 'reset' ? 'reset' : 'invite';
+    const redirectTo = String(body.redirectTo || '');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid work email first.' }, 400);
+
+    const { data: rep } = await admin.from('members').select('role').eq('email', email).eq('team_id', me.team_id).maybeSingle();
+    if (!rep || rep.role !== 'rep') return json({ error: 'Save this rep with their email first, then send the invite.' }, 400);
+
+    // 1) Try to email them.
+    if (action === 'invite') {
+      const inv = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+      if (!inv.error) return json({ sent: true, mode: 'invite' });
+    } else {
+      const anon = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
+      const rs = await anon.auth.resetPasswordForEmail(email, { redirectTo });
+      if (!rs.error) return json({ sent: true, mode: 'reset' });
+    }
+
+    // 2) Email not possible: hand back a one-time link instead.
+    let g = await admin.auth.admin.generateLink({ type: action === 'invite' ? 'invite' : 'recovery', email, options: { redirectTo } });
+    if (g.error && action === 'invite') g = await admin.auth.admin.generateLink({ type: 'recovery', email, options: { redirectTo } });
+    if (g.error) return json({ error: g.error.message }, 400);
+    return json({ sent: false, link: g.data.properties?.action_link, mode: action });
+  } catch (e) {
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});

@@ -7,6 +7,8 @@ import './app.css';
 
 const URL = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const app = document.getElementById('app');
+// Invite / reset links land here with #...&type=invite|recovery; remember before Supabase clears it.
+const linkType = new URLSearchParams(window.location.hash.slice(1)).get('type');
 
 function screen(html) { app.innerHTML = '<div class="gate"><div class="card"><div class="brand">Sales tracker</div>' + html + '</div></div>'; }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,44 +19,55 @@ if (!URL || !KEY) {
   const supabase = createClient(URL, KEY);
   let started = false;
 
-  const showLogin = (msg, mode = 'in') => {
-    const up = mode === 'up';
-    screen('<h1>' + (up ? 'Set your password' : 'Sign in') + '</h1><p>' + (up ? 'First time here? Use the work email your manager added, and choose a password (8+ characters).' : 'Use your work email and password.') + '</p>' +
+  const showLogin = (msg) => {
+    screen('<h1>Sign in</h1><p>Use your work email and password.</p>' +
       '<form id="f"><label for="em">Work email</label><input id="em" type="email" required autocomplete="email" placeholder="you@company.com">' +
-      '<label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="' + (up ? 'new-password' : 'current-password') + '">' +
-      (up ? '<label for="pw2">Confirm password</label><input id="pw2" type="password" required minlength="8" autocomplete="new-password">' : '') +
-      '<button type="submit">' + (up ? 'Create login' : 'Sign in') + '</button></form>' +
+      '<label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">' +
+      '<button type="submit">Sign in</button></form>' +
       '<p id="msg" class="msg" role="status">' + (msg ? esc(msg) : '') + '</p>' +
-      '<p class="alt">' + (up ? '<a href="#" id="sw">Already set a password? Sign in</a>' : '<a href="#" id="sw">First time? Set your password</a> · <a href="#" id="ml">Email me a sign-in link</a>') + '</p>' +
-      (up ? '' : '<p class="alt small">Forgot your password? Ask your manager to reset it.</p>'));
-    document.getElementById('sw').onclick = (e) => { e.preventDefault(); showLogin('', up ? 'in' : 'up'); };
-    const ml = document.getElementById('ml');
-    if (ml) ml.onclick = async (e) => {
-      e.preventDefault(); const email = document.getElementById('em').value.trim().toLowerCase(), out = document.getElementById('msg');
-      if (!email) { out.textContent = 'Enter your email first.'; out.className = 'msg err'; return; }
-      out.textContent = 'Sending…'; out.className = 'msg';
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
-      if (error) { out.textContent = error.message; out.className = 'msg err'; } else { out.textContent = 'Check your inbox for a link from Supabase.'; out.className = 'msg ok'; }
-    };
+      '<p class="alt small">New here? Your manager sends you an invite link to set your password.<br>Forgot your password? Ask your manager to send a reset link.</p>');
     document.getElementById('f').onsubmit = async (e) => {
       e.preventDefault();
       const email = document.getElementById('em').value.trim().toLowerCase(), pw = document.getElementById('pw').value, btn = e.target.querySelector('button'), out = document.getElementById('msg');
-      if (up && pw !== document.getElementById('pw2').value) { out.textContent = 'Passwords don’t match.'; out.className = 'msg err'; return; }
-      btn.disabled = true; out.textContent = up ? 'Creating your login…' : 'Signing in…'; out.className = 'msg';
-      const { data, error } = up ? await supabase.auth.signUp({ email, password: pw }) : await supabase.auth.signInWithPassword({ email, password: pw });
+      btn.disabled = true; out.textContent = 'Signing in…'; out.className = 'msg';
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password: pw });
       btn.disabled = false;
-      if (error) {
-        const m = /already registered|already been registered/i.test(error.message) ? 'You already have a login. Sign in instead, or ask your manager to reset it.' : /invalid login/i.test(error.message) ? 'Wrong email or password.' : error.message;
-        out.textContent = m; out.className = 'msg err'; return;
-      }
-      if (data && data.session) start(data.session); else { out.textContent = 'Login created. Sign in now.'; out.className = 'msg ok'; }
+      if (error) { out.textContent = /invalid login/i.test(error.message) ? 'Wrong email or password.' : error.message; out.className = 'msg err'; return; }
+      start(data.session);
     };
+  };
+
+  // After an invite or reset link: choose a password before entering the app.
+  const setPassword = (session) => new Promise((done) => {
+    const invite = linkType === 'invite';
+    screen('<h1>' + (invite ? 'Welcome! Choose your password' : 'Choose a new password') + '</h1><p>For <b>' + esc(session.user.email) + '</b>. At least 8 characters.</p>' +
+      '<form id="f"><label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="new-password">' +
+      '<label for="pw2">Confirm password</label><input id="pw2" type="password" required minlength="8" autocomplete="new-password">' +
+      '<button type="submit">Save password</button></form><p id="msg" class="msg" role="status"></p>');
+    document.getElementById('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById('pw').value, out = document.getElementById('msg'), btn = e.target.querySelector('button');
+      if (pw !== document.getElementById('pw2').value) { out.textContent = 'Passwords don’t match.'; out.className = 'msg err'; return; }
+      btn.disabled = true; out.textContent = 'Saving…'; out.className = 'msg';
+      const { error } = await supabase.auth.updateUser({ password: pw });
+      btn.disabled = false;
+      if (error) { out.textContent = error.message; out.className = 'msg err'; return; }
+      history.replaceState(null, '', window.location.pathname);
+      done();
+    };
+  });
+
+  const invite = async (email, action) => {
+    const { data, error } = await supabase.functions.invoke('invite-rep', { body: { email, action, redirectTo: window.location.origin + window.location.pathname } });
+    if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} return { error: m }; }
+    return data;
   };
 
   const signOut = async () => { await supabase.auth.signOut(); window.location.reload(); };
 
   async function start(session) {
     if (started) return; started = true;
+    if (linkType === 'invite' || linkType === 'recovery') await setPassword(session);
     screen('<p>Loading your team…</p>');
     const email = (session.user.email || '').toLowerCase();
     const { data: me, error } = await supabase.from('members').select('*').eq('email', email).maybeSingle();
@@ -74,7 +87,7 @@ if (!URL || !KEY) {
     const comp = new Component({});
     Object.assign(comp.state, loaded);
     const isMgr = me.role === 'manager';
-    comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut };
+    comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut, invite: isMgr ? invite : null };
     if (isMgr && comp.state.reps && comp.state.reps.mgr && !comp.state.reps.mgr.email) comp.state.reps = { ...comp.state.reps, mgr: { ...comp.state.reps.mgr, email } };
     const firstRep = Object.keys(comp.state.reps || {}).find((id) => !comp.state.reps[id].pm);
     Object.assign(comp.state, isMgr ? { role: 'mgr', asRep: firstRep || 'mgr' } : { role: 'rep', asRep: me.pid, page: 'dash' });
@@ -95,5 +108,5 @@ if (!URL || !KEY) {
     const err = new URLSearchParams(window.location.hash.slice(1)).get('error_description');
     if (data.session) start(data.session); else showLogin(err);
   });
-  supabase.auth.onAuthStateChange((ev, session) => { if (session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) start(session); });
+  supabase.auth.onAuthStateChange((ev, session) => { if (session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION' || ev === 'PASSWORD_RECOVERY')) start(session); });
 }

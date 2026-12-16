@@ -1,6 +1,7 @@
 import { DCLogic } from './dc.js';
 const REAL = true;
 
+const ACC_TABS = [['dash', 'Prospecting dashboard'], ['log', 'Log my numbers'], ['sales', 'Sales dashboard'], ['pipe', 'Pipeline'], ['opp', 'Opportunities'], ['dev', 'Training']];
 const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -62,6 +63,17 @@ class Component extends DCLogic {
   monthOf(s) { return this.state.months.findIndex((m) => s >= m.from && s <= m.to); }
   weekOf(s) { return Math.floor(Math.round((pd(s) - pd(this.state.months[0].from)) / 864e5) / 7) + 1; }
   curYear() { const base = DEF_MONTHS[11].to.slice(0, 4), all = { [base]: this.state.months, ...this.state.years }; return Object.keys(all).find((y) => all[y][0].from <= TODAY && all[y][11].to >= TODAY) || base; }
+  async inviteRep(id, email, action) {
+    if (!email) return this.setState({ inv: { id, err: true, msg: 'Add their work email first.' } });
+    if (!this.auth || !this.auth.invite) return this.setState({ inv: { id, err: true, msg: 'Invites work in the live app.' } });
+    this.setState({ inv: { id, busy: true, msg: action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
+    try {
+      const res = await this.auth.invite(email, action);
+      if (res.error) return this.setState({ inv: { id, err: true, msg: res.error } });
+      if (res.sent) return this.setState({ inv: { id, msg: (action === 'reset' ? 'Reset email sent to ' : 'Invite emailed to ') + email + '. They click the link and choose a password.' } });
+      this.setState({ inv: { id, link: res.link, msg: 'Email couldn’t be sent from here yet, so here’s their personal link. Copy it and send it to them. It works once.' } });
+    } catch (e) { this.setState({ inv: { id, err: true, msg: String(e.message || e) } }); }
+  }
   curMonth() { const i = this.monthOf(TODAY); return i < 0 ? 11 : i; }
   satAdj() { const st = this.state; if (this._sa && this._saN === st.oppNew && this._saE === st.oppEd) return this._sa; const m = {};
     const inc = (p, d, v) => { if (!p || p === 'mgr' || !d) return; m[p] = m[p] || {}; m[p][d] = (m[p][d] || 0) + v; };
@@ -311,7 +323,12 @@ class Component extends DCLogic {
         yr: gbp(sum(MN.map((_, i) => tgt(er, i)))), hasLeave: !!er.leave, pm: !!er.pm, inTeam: !!(er.stints || []).length, toggleTeam: () => upd(id, { stints: (er.stints || []).length ? [] : [{ from: S.months[cm].from, to: '' }] }), teamTrack: (er.stints || []).length ? '#5400D4' : '#D5D3DC', teamKnob: (er.stints || []).length ? '19px' : '3px',
         teamNote: (er.stints || []).length ? 'Your targets count toward the team only inside these dates.' : 'Your targets are yours only and stay out of team totals.',
         stints: (er.stints || []).map((t, k) => ({ n: 'Stint ' + (k + 1), from: t.from, to: t.to || '', live: !t.to, setFrom: (e) => upd(id, { stints: er.stints.map((x, j) => (j === k ? { ...x, from: e.target.value } : x)) }), setTo: (e) => upd(id, { stints: er.stints.map((x, j) => (j === k ? { ...x, to: e.target.value } : x)) }), del: () => upd(id, { stints: er.stints.filter((_, j) => j !== k) }) })),
-        addStint: () => upd(id, { stints: [...(er.stints || []), { from: TODAY, to: '' }] }), reasons: ['Performance', 'Moved to another campaign'] });
+        addStint: () => upd(id, { stints: [...(er.stints || []), { from: TODAY, to: '' }] }),
+        showInvite: !er.pm, inv: (S.inv && S.inv.id === id) ? S.inv : {}, invBusy: !!(S.inv && S.inv.id === id && S.inv.busy), invHasMsg: !!(S.inv && S.inv.id === id && S.inv.msg), invHasLink: !!(S.inv && S.inv.id === id && S.inv.link),
+        invCol: S.inv && S.inv.id === id && S.inv.err ? '#D10000' : '#007A3D',
+        sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'),
+        copyLink: () => { try { navigator.clipboard.writeText(S.inv.link); this.setState({ inv: { ...S.inv, msg: 'Link copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
+        showAccess: !er.pm, access: ACC_TABS.filter(([k]) => k !== 'tlog').map(([k, label]) => { const on = (er.access || {})[k] !== false; return { label, on: on ? 'true' : 'false', track: on ? '#5400D4' : '#D5D3DC', knob: on ? '19px' : '3px', state: on ? 'Can see' : 'Hidden', stCol: on ? '#007A3D' : '#8C8AA3', toggle: () => upd(id, { access: { ...(er.access || {}), [k]: !on } }) }; }), reasons: ['Performance', 'Moved to another campaign'] });
       ['name', 'email', 'start', 'leave', 'why', 'campaign', 'status'].forEach((k) => { ed[k] = k === 'why' ? (er.why || 'Performance') : er[k]; ed['set_' + k] = (e) => upd(id, { [k]: e.target.value }); });
       ['de', 'dc', 'dcn'].forEach((k) => { ed[k] = String(er[k]); ed['set_' + k] = (e) => upd(id, { [k]: Math.max(0, +e.target.value || 0) }); });
       ed.name = er.name; ed.months = MN.map((nm, i) => ({ id: 'rt' + i, short: nm.slice(0, 3), r: emp(er, i) ? (revOf(er)[i] || 0).toLocaleString('en-GB') : '', off: !emp(er, i), tip: emp(er, i) ? '' : 'Not employed this month', col: isBase && i === cm ? '#5400D4' : '#4A5260', w: isBase && i === cm ? 800 : 600, setR: (e) => { const a = [...revOf(er)]; a[i] = Math.max(0, +String(e.target.value).replace(/[^0-9]/g, '') || 0); setRev(id, a); },
@@ -568,9 +585,13 @@ class Component extends DCLogic {
     const op = { ...opAdd, filters: opFilters, rows: allRows, th: 'position:sticky;top:0;z-index:1;background:#FAFAFC;border-bottom:1px solid #ECEBF1;height:44px;padding:0 12px;font-size:12px;font-weight:700;color:#4A5260;text-align:center;white-space:nowrap;', qs: opQs, pickMonth: oM < 0 && !S.adding, inMonth: oM >= 0, inList: oM >= 0 && !sel && !S.adding, inOpp: !!sel && !S.adding, title: S.role === 'rep' || oScope === 'mine' ? 'My opportunities' : 'Team opportunities', isMgrV: S.role !== 'rep', scopes: [['team', 'Team'], ['mine', 'Mine']].map(([k, l]) => ({ label: l, on: oScope === k, go: () => this.setState({ pScope: k, oppSel: null }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (oScope === k ? '#071424' : 'transparent') + ';color:' + (oScope === k ? '#fff' : '#4A5260') })), months: opMonths, totN: opTot.n, totV: '£' + Math.round(opTot.v).toLocaleString('en-GB'),
       mTitle: oM >= 0 ? MN[oM] + ' opportunities' : '', mSub: oM >= 0 ? opMonths[oM].range + ' · ' + opMonths[oM].n + ' opps · ' + opMonths[oM].l + ' lives · ' + opMonths[oM].v : '', n: oM >= 0 ? opMonths[oM].n : 0, back: () => this.setState({ oppM: null, oppF: 'All', oppSel: null, adding: false }) };
     const navSt = (on) => 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:38px;padding:0 10px;margin:1px 0;border:0;outline:none;border-radius:9px;font:inherit;font-size:14px;font-weight:' + (on ? 700 : 500) + ';cursor:pointer;background:' + (on ? 'rgba(155,0,255,.22)' : 'transparent') + ';color:' + (on ? '#fff' : '#B9B3C9');
-    const page = (S.page === 'setup' && S.role !== 'mgr') || (S.page === 'log' && S.role === 'mgr') ? 'dash' : S.page;
+    const acc = S.role === 'rep' ? ((S.reps[S.asRep] || {}).access || {}) : {};
+    const can = (k) => S.role !== 'rep' || acc[k] !== false;
+    const page0 = (S.page === 'setup' && S.role !== 'mgr') || (S.page === 'log' && S.role === 'mgr') ? 'dash' : S.page;
+    const page = can(page0) ? page0 : ((ACC_TABS.find(([k]) => can(k)) || ['none'])[0]);
     const navKey = S.navSec || (['sales', 'pipe', 'opp'].includes(page) ? 'sales' : page === 'dev' ? 'dev' : 'pro');
-    return { dev, isDev: page === 'dev', devNav: DEV_CATS.map(([k, l, ic]) => ({ label: l, icon: ic, cur: page === 'dev' && devCat === k ? 'page' : 'false', st: navSt(page === 'dev' && devCat === k), go: () => this.setState({ page: 'dev', devCat: k }) })), navDev: navKey === 'dev', openDev: () => this.setState({ navSec: navKey === 'dev' ? 'none' : 'dev' }), navDevBg: navKey === 'dev' ? '#fff' : '#B9B3C9', navDevRot: navKey === 'dev' ? '0deg' : '-90deg', tl, isTlog: page === 'tlog', goTlog: () => this.setState({ page: 'tlog' }), tlogCur: page === 'tlog' ? 'page' : 'false', tlogSt: navSt(page === 'tlog'), navPro: navKey === 'pro', navSales: navKey === 'sales', openPro: () => this.setState({ navSec: navKey === 'pro' ? 'none' : 'pro' }), openSales: () => this.setState({ navSec: navKey === 'sales' ? 'none' : 'sales' }),
+    return { canDash: can('dash'), canLog: can('log'), canSales: can('sales'), canPipe: can('pipe'), canOpp: can('opp'), canDev: can('dev'), canPro: can('dash') || can('log') || S.role !== 'rep', canSalesSec: can('sales') || can('pipe') || can('opp'), noAccess: page === 'none',
+      dev, isDev: page === 'dev', devNav: DEV_CATS.map(([k, l, ic]) => ({ label: l, icon: ic, cur: page === 'dev' && devCat === k ? 'page' : 'false', st: navSt(page === 'dev' && devCat === k), go: () => this.setState({ page: 'dev', devCat: k }) })), navDev: navKey === 'dev', openDev: () => this.setState({ navSec: navKey === 'dev' ? 'none' : 'dev' }), navDevBg: navKey === 'dev' ? '#fff' : '#B9B3C9', navDevRot: navKey === 'dev' ? '0deg' : '-90deg', tl, isTlog: page === 'tlog', goTlog: () => this.setState({ page: 'tlog' }), tlogCur: page === 'tlog' ? 'page' : 'false', tlogSt: navSt(page === 'tlog'), navPro: navKey === 'pro', navSales: navKey === 'sales', openPro: () => this.setState({ navSec: navKey === 'pro' ? 'none' : 'pro' }), openSales: () => this.setState({ navSec: navKey === 'sales' ? 'none' : 'sales' }),
       navProBg: navKey === 'pro' ? '#fff' : '#B9B3C9', navSalesBg: navKey === 'sales' ? '#fff' : '#B9B3C9', navProRot: navKey === 'pro' ? '0deg' : '-90deg', navSalesRot: navKey === 'sales' ? '0deg' : '-90deg',
       viewOpts: [{ id: 'mgr', name: 'My view (manager)', sel: S.role !== 'rep' }, ...PEOPLE.map((p) => ({ id: p.id, name: p.name, sel: S.role === 'rep' && S.asRep === p.id }))],
       pickView: (e) => { const v = e.target.value; if (v === 'mgr') this.setState({ role: 'mgr' }); else this.setState({ role: 'rep', asRep: v, page: S.page === 'setup' ? 'dash' : S.page }); },

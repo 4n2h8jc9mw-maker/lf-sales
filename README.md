@@ -35,18 +35,13 @@ In Supabase go to **Authentication → URL Configuration**:
 Then open your site, enter your email, and click the link that arrives.
 
 ## Adding the team
-1. Sign in as the manager and go to **Setup → Reps → + Add rep**. Enter each rep's **name and work email**.
-2. Send the rep the site link. They click **First time? Set your password**, enter that email and choose a password.
-3. Only emails you've added can create a login (enforced by the database). If you set a rep's status to **Left**, they lose access.
-
-**Forgotten password:** ask Claude, or in Supabase → SQL Editor run `select public.reset_rep_login('rep@company.com');` and the rep sets a new one. Their data isn't touched.
-
-(Supabase's free email service only delivers to your own Supabase account, so reps use passwords rather than email links.)
-
-| Who | Can see | Can change |
-|---|---|---|
-| Manager | Everything; can "View as" any rep | Everything, including Setup and targets |
-| Rep | Their own dashboard and deals, plus team leaderboards | Their own daily numbers, deals and deal updates |
+Only the manager can add people. Nobody can sign themselves up.
+1. **Setup → Reps → + Add rep**: enter their name and work email.
+2. Under **Login**, click **Send invite**. They get a link, click it and choose their own password.
+   (Until a custom email sender is connected, the app shows the link for you to copy and send by Teams, Slack or text.)
+3. Under **Access**, switch tabs on or off for that rep: Prospecting dashboard, Log my numbers, Sales dashboard, Pipeline, Opportunities, Training.
+4. **Forgot password:** open the rep and click **Reset password**.
+5. Set a rep's status to **Left** and they lose access.
 
 ## Your data is protected
 | Risk | Protection |
