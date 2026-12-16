@@ -52,6 +52,10 @@ js = patch(js, "const sMonth = (pid, i) => { const key = pid + i; if (sMemo[key]
            "      if (REAL) { const mo = S.months[i]; let l = 0, c = 0, r12 = 0, r24 = 0; for (const nw of S.oppNew || []) { if (nw.pid !== pid) continue; const e = (S.oppEd || {})[nw.key] || {}; const live = e.liveD !== undefined ? e.liveD : nw.live; if (live && live >= mo.from && live <= mo.to) l++; const st = e.status || nw.status; if (st === 'Closed won') { const cd = e.closeD || live || nw.sat; if (cd && cd >= mo.from && cd <= mo.to) { c++; const v = +e.val || 0; r12 += v; if (String(e.term) === '24') r24 += v; } } } return (sMemo[key] = { s: this.agg(pid, [i]).s, l, c, r12, r24 }); }",
            'sMonth')
 
+
+# Opportunity month cards: count real deals (by date) rather than sample-based numbers.
+js = patch(js, "const opSum = (i) => {",
+           "const opSum = (i) => { if (REAL) { const mo = S.months[i], inM = (d) => d && d >= mo.from && d <= mo.to; const list = (S.oppNew || []).filter((nw) => nw.m === i && (S.role !== 'rep' && oScope === 'mine' ? nw.pid === 'mgr' : opPids.includes(nw.pid) || (S.role === 'rep' && nw.pid === S.asRep))); let l = 0, v = 0; for (const nw of S.oppNew || []) { if (!(S.role !== 'rep' && oScope === 'mine' ? nw.pid === 'mgr' : opPids.includes(nw.pid) || (S.role === 'rep' && nw.pid === S.asRep))) continue; const e = (S.oppEd || {})[nw.key] || {}; const live = e.liveD !== undefined ? e.liveD : nw.live; if (inM(live)) l++; if ((e.status || nw.status) === 'Closed won' && inM(e.closeD || live || nw.sat)) v += +e.val || 0; } return { n: list.length, l, v }; }", 'opSum real')
 # who is logged in
 js = patch(js, "meName: 'Team manager', meIni: 'TM',",
            "meName: (this.auth && this.auth.name) || 'Team manager', meIni: ((this.auth && this.auth.name) || 'Team manager').split(/\\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), meEmail: (this.auth && this.auth.email) || '', signOut: () => this.auth && this.auth.signOut(), canSwitch: !this.auth || this.auth.role === 'mgr', viewBanner: S.role === 'rep' && (!this.auth || this.auth.role === 'mgr'),",
