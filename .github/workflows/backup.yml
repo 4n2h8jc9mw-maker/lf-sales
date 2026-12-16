@@ -16,10 +16,11 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          test -n "$DB_URL" || { echo "Add the SUPABASE_DB_URL secret first"; exit 1; }
+          if [ -z "$DB_URL" ]; then echo "::warning::Backup skipped: add the SUPABASE_DB_URL secret to turn nightly backups on."; exit 0; fi
           pg_dump "$DB_URL" --schema=public --no-owner --no-privileges -Fc -f backup-$(date +%F).dump
           ls -la backup-*.dump
       - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('backup-*.dump') != '' }}
         with:
           name: db-backup-${{ github.run_id }}
           path: backup-*.dump

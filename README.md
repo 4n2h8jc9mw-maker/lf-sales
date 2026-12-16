@@ -33,8 +33,13 @@ In Supabase go to **Authentication → URL Configuration**:
 Then open your site, enter your email, and click the link that arrives.
 
 ## Adding the team
-Sign in as the manager and go to **Setup → Reps → + Add rep**. Enter each rep's **name and work email**.
-They can sign in with that email straight away. If you set a rep's status to **Left**, they lose access.
+1. Sign in as the manager and go to **Setup → Reps → + Add rep**. Enter each rep's **name and work email**.
+2. Send the rep the site link. They click **First time? Set your password**, enter that email and choose a password.
+3. Only emails you've added can create a login (enforced by the database). If you set a rep's status to **Left**, they lose access.
+
+**Forgotten password:** ask Claude, or in Supabase → SQL Editor run `select public.reset_rep_login('rep@company.com');` and the rep sets a new one. Their data isn't touched.
+
+(Supabase's free email service only delivers to your own Supabase account, so reps use passwords rather than email links.)
 
 | Who | Can see | Can change |
 |---|---|---|
@@ -56,7 +61,8 @@ They can sign in with that email straight away. If you set a rep's status to **L
 
 ## Good to know
 - **Email limits:** Supabase's built-in email sender only allows a few sign-in emails per hour. Before the whole team starts using it, connect your own email sender in **Authentication → Emails → SMTP Settings** (e.g. Resend or your company's mail server).
-- **New business year:** the business months are set up for 2026. Add 2027 in **Setup → Business year** before 28 December.
+- **New business year:** rolls over automatically. On 28 December the app moves to 2027, adding it 52 weeks after 2026 if you haven't set it up. You can adjust the months in **Setup → Business year**.
+- **Never pauses:** a daily GitHub job keeps the free Supabase project awake.
 - **Your data:** reps can technically read team-wide data (the leaderboards need it), but can only change their own.
 - **Logo:** the sidebar has a "Logo" placeholder. Swap it in `design/Main.dc.html`.
 

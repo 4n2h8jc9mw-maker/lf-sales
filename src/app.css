@@ -12,3 +12,4 @@ body{font-family:Figtree,system-ui,sans-serif;background:#F6F6F9;color:#071424}
 .gate .msg{margin:12px 0 0;font-weight:700}.gate .msg.ok{color:#007A3D}.gate .msg.err{color:#D10000}
 .save{position:fixed;right:16px;bottom:16px;z-index:100;padding:8px 14px;border-radius:10px;background:#071424;color:#fff;font:700 13px Figtree,system-ui,sans-serif;opacity:0;transform:translateY(8px);transition:.15s;pointer-events:none}
 .save.show{opacity:1;transform:none}.save.error{background:#D10000;max-width:420px}
+.gate .alt{margin:14px 0 0;font-size:13px;font-weight:600}.gate .alt a{color:#5400D4}.gate .small{margin-top:6px;color:#8C8AA3;font-weight:500}

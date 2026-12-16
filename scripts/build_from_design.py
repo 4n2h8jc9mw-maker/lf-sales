@@ -40,6 +40,7 @@ tpl = tpl[:i] + '<button type="button" onClick="{{signOut}}" style="margin-top:8
 js = patch(js, 'const SEED = (() => {', 'const SEED = REAL ? new Proxy({}, { get: (t, k) => (typeof k === "string" ? {} : undefined) }) : (() => {', 'seed proxy')
 js = patch(js, 'const DEF_REPS = {', 'const DEF_REPS = REAL ? { mgr: { name: "Team manager", email: "", campaign: "", start: "", leave: "", status: "Active", pm: true, de: 0, dc: 0, dcn: 0, rev: Array(12).fill(0) } } : {', 'reps')
 js = patch(js, 'const DEF_HOLS = {', 'const DEF_HOLS = REAL ? {} : {', 'hols')
+js = patch(js, 'const DEF_MONTHS = [', 'const DEF_MONTHS = (REAL && globalThis.__BASE_MONTHS__) || [', 'base year')
 # constructor: no sample deals
 js = re.sub(r"this\.state = \{ oppNew: \[.*?\],\n    oppEd: \{.*?\},\n    sopen:", "this.state = { oppNew: [], oppEd: {}, sopen:", js, count=1, flags=re.S)
 if 'this.state = { oppNew: [], oppEd: {}, sopen:' not in js:

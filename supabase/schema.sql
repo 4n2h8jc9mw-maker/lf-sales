@@ -160,6 +160,32 @@ revoke execute on function public.my_team(), public.my_role(), public.my_pid(), 
 revoke execute on function public.records_audit() from authenticated;
 grant execute on function public.my_team(), public.my_role(), public.my_pid(), public.restore_record(bigint) to authenticated;
 
+-- ---------- sign-up gate and login reset ----------
+-- Turn on in Supabase: Authentication → Auth Hooks → "Before User Created" → public.hook_before_user_created
+create or replace function public.hook_before_user_created(event jsonb) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.members where email = lower(event -> 'user' ->> 'email')) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object('http_code', 403,
+    'message', 'This email isn''t on the team yet. Ask your manager to add it in Setup → Reps.'));
+end $$;
+revoke execute on function public.hook_before_user_created(jsonb) from public, anon, authenticated;
+grant execute on function public.hook_before_user_created(jsonb) to supabase_auth_admin;
+
+create or replace function public.reset_rep_login(rep_email text) returns void
+  language plpgsql security definer set search_path = public, auth as $$
+begin
+  if public.my_role() is distinct from 'manager' then raise exception 'not allowed'; end if;
+  if not exists (select 1 from public.members where email = lower(rep_email) and team_id = public.my_team() and role = 'rep') then
+    raise exception 'not a rep on your team';
+  end if;
+  delete from auth.users where email = lower(rep_email);
+end $$;
+revoke execute on function public.reset_rep_login(text) from public, anon;
+grant execute on function public.reset_rep_login(text) to authenticated;
+
 -- ---------- your team and manager login ----------
 do $$
 declare t uuid;

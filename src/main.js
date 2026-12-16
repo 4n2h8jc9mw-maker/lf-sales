@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { mount } from './dc.js';
-import { Component } from './component.js';
+import { rollYear } from './years.js';
 import template from './template.html?raw';
 import { fromRows, startSync } from './sync.js';
 import './app.css';
@@ -17,17 +17,37 @@ if (!URL || !KEY) {
   const supabase = createClient(URL, KEY);
   let started = false;
 
-  const showLogin = (msg) => {
-    screen('<h1>Sign in</h1><p>We\'ll email you a sign-in link. No password needed.</p>' +
-      '<form id="f"><label for="em">Work email</label><input id="em" type="email" required autocomplete="email" placeholder="you@company.com"><button type="submit">Email me a link</button></form>' +
-      '<p id="msg" class="msg" role="status">' + (msg ? esc(msg) : '') + '</p>');
+  const showLogin = (msg, mode = 'in') => {
+    const up = mode === 'up';
+    screen('<h1>' + (up ? 'Set your password' : 'Sign in') + '</h1><p>' + (up ? 'First time here? Use the work email your manager added, and choose a password (8+ characters).' : 'Use your work email and password.') + '</p>' +
+      '<form id="f"><label for="em">Work email</label><input id="em" type="email" required autocomplete="email" placeholder="you@company.com">' +
+      '<label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="' + (up ? 'new-password' : 'current-password') + '">' +
+      (up ? '<label for="pw2">Confirm password</label><input id="pw2" type="password" required minlength="8" autocomplete="new-password">' : '') +
+      '<button type="submit">' + (up ? 'Create login' : 'Sign in') + '</button></form>' +
+      '<p id="msg" class="msg" role="status">' + (msg ? esc(msg) : '') + '</p>' +
+      '<p class="alt">' + (up ? '<a href="#" id="sw">Already set a password? Sign in</a>' : '<a href="#" id="sw">First time? Set your password</a> · <a href="#" id="ml">Email me a sign-in link</a>') + '</p>' +
+      (up ? '' : '<p class="alt small">Forgot your password? Ask your manager to reset it.</p>'));
+    document.getElementById('sw').onclick = (e) => { e.preventDefault(); showLogin('', up ? 'in' : 'up'); };
+    const ml = document.getElementById('ml');
+    if (ml) ml.onclick = async (e) => {
+      e.preventDefault(); const email = document.getElementById('em').value.trim().toLowerCase(), out = document.getElementById('msg');
+      if (!email) { out.textContent = 'Enter your email first.'; out.className = 'msg err'; return; }
+      out.textContent = 'Sending…'; out.className = 'msg';
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+      if (error) { out.textContent = error.message; out.className = 'msg err'; } else { out.textContent = 'Check your inbox for a link from Supabase.'; out.className = 'msg ok'; }
+    };
     document.getElementById('f').onsubmit = async (e) => {
       e.preventDefault();
-      const email = document.getElementById('em').value.trim().toLowerCase(), btn = e.target.querySelector('button'), out = document.getElementById('msg');
-      btn.disabled = true; out.textContent = 'Sending…'; out.className = 'msg';
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+      const email = document.getElementById('em').value.trim().toLowerCase(), pw = document.getElementById('pw').value, btn = e.target.querySelector('button'), out = document.getElementById('msg');
+      if (up && pw !== document.getElementById('pw2').value) { out.textContent = 'Passwords don’t match.'; out.className = 'msg err'; return; }
+      btn.disabled = true; out.textContent = up ? 'Creating your login…' : 'Signing in…'; out.className = 'msg';
+      const { data, error } = up ? await supabase.auth.signUp({ email, password: pw }) : await supabase.auth.signInWithPassword({ email, password: pw });
       btn.disabled = false;
-      if (error) { out.textContent = error.message; out.className = 'msg err'; } else { out.textContent = 'Check your inbox for a link from Supabase. You can close this tab.'; out.className = 'msg ok'; }
+      if (error) {
+        const m = /already registered|already been registered/i.test(error.message) ? 'You already have a login. Sign in instead, or ask your manager to reset it.' : /invalid login/i.test(error.message) ? 'Wrong email or password.' : error.message;
+        out.textContent = m; out.className = 'msg err'; return;
+      }
+      if (data && data.session) start(data.session); else { out.textContent = 'Login created. Sign in now.'; out.className = 'msg ok'; }
     };
   };
 
@@ -45,8 +65,13 @@ if (!URL || !KEY) {
     const { data: rows, error: e2 } = await supabase.from('records').select('kind,rkey,owner,data').eq('team_id', me.team_id).limit(100000);
     if (e2) { screen('<h1>Couldn\'t load data</h1><p class="msg err">' + esc(e2.message) + '</p>'); return; }
 
-    const comp = new Component({});
     const loaded = fromRows(rows || []);
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const ry = rollYear(loaded.months, loaded.years, today);
+    if (ry.changed || !loaded.months) { loaded.months = ry.months; loaded.years = ry.years; }
+    globalThis.__BASE_MONTHS__ = ry.months;
+    const { Component } = await import('./component.js');
+    const comp = new Component({});
     Object.assign(comp.state, loaded);
     const isMgr = me.role === 'manager';
     comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut };
