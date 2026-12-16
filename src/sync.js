@@ -1,8 +1,8 @@
 // Saves the app's data to Supabase and keeps it live across users.
 // Each deal, deal edit, daily log and setting is its own row in `records`,
 // so two people saving at once only clash if they edit the same thing.
-const SETTINGS = ['reps', 'hols', 'months', 'years', 'exp', 'expY', 'sexp', 'sexpY', 'scripts', 'objs', 'demos', 'devItems'];
-const REP_KINDS = new Set(['opp', 'oppEd', 'log']);
+const SETTINGS = ['reps', 'hols', 'months', 'years', 'exp', 'expY', 'sexp', 'sexpY', 'scripts', 'objs', 'demos', 'devItems', 'calls'];
+const REP_KINDS = new Set(['opp', 'oppEd', 'log', 'note']);
 
 export function toRecords(st) {
   const out = new Map(), put = (kind, rkey, owner, data) => out.set(kind + '|' + rkey, { kind, rkey, owner, data });
@@ -10,6 +10,7 @@ export function toRecords(st) {
   for (const o of st.oppNew || []) { ownerOf[o.key] = o.pid; put('opp', o.key, o.pid, o); }
   for (const [k, e] of Object.entries(st.oppEd || {})) if (e) put('oppEd', k, ownerOf[k] || null, e);
   for (const [pid, days] of Object.entries(st.edits || {})) for (const [d, v] of Object.entries(days || {})) if (v) put('log', pid + '|' + d, pid, v);
+  for (const [k, v] of Object.entries(st.callNotes || {})) if (v) put('note', k, k.split('|')[1] || null, v);
   for (const k of SETTINGS) if (st[k] !== undefined) put('setting', k, null, st[k]);
   return out;
 }
@@ -19,6 +20,7 @@ export function applyRecord(st, row, del) {
   if (kind === 'opp') { const rest = (st.oppNew || []).filter((o) => o.key !== rkey); return { oppNew: del ? rest : [...rest, data].sort((a, b) => String(a.booked || '').localeCompare(String(b.booked || ''))) }; }
   if (kind === 'oppEd') { const m = { ...(st.oppEd || {}) }; if (del) delete m[rkey]; else m[rkey] = data; return { oppEd: m }; }
   if (kind === 'log') { const [pid, d] = rkey.split('|'); const m = { ...(st.edits || {}) }; const days = { ...(m[pid] || {}) }; if (del) delete days[d]; else days[d] = data; m[pid] = days; return { edits: m }; }
+  if (kind === 'note') { const m = { ...(st.callNotes || {}) }; if (del) delete m[rkey]; else m[rkey] = data; return { callNotes: m }; }
   if (kind === 'setting' && !del) return { [rkey]: data };
   return {};
 }
