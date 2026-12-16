@@ -1,4 +1,6 @@
-# Sales tracker
+# LF Sales Tracker
+
+**Live:** https://4n2h8jc9mw-maker.github.io/lf-sales/
 
 Prospecting, sales pipeline, opportunities and training for the sales team.
 Sign-in is by email link (Supabase), and everything you enter is saved to Supabase and shows live for the rest of the team.
