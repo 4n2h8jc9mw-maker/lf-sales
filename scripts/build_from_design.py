@@ -32,9 +32,9 @@ i = tpl.index('<sc-if value="{{canSwitch}}"'); j = tpl.index('</select></div>', 
 tpl = tpl[:j] + '</sc-if>' + tpl[j:]
 tpl = patch(tpl, '<div style="flex:1;min-height:40px"></div>',
             '<div style="flex:1;min-height:40px"></div>', 'spacer')
-# sign-out link under the profile card
-i = tpl.index('</aside>')
-tpl = tpl[:i] + '<button type="button" onClick="{{signOut}}" style="margin-top:8px;align-self:flex-start;padding:6px 8px;border:0;background:transparent;color:#B9B3C9;font:inherit;font-size:12px;font-weight:700;cursor:pointer">Sign out · {{meEmail}}</button>\n' + tpl[i:]
+# sign-out icon inside the profile card, next to the name
+tpl = patch(tpl, '<span style="font-size:12px;color:#B9B3C9">{{roleLabel}}</span></span></div>',
+            '<span style="font-size:12px;color:#B9B3C9">{{roleLabel}}</span></span><button type="button" onClick="{{signOut}}" aria-label="Sign out" title="Sign out" style="margin-left:auto;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:#B9B3C9;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg></button></div>', 'sign out')
 
 # ---------- script: real data instead of samples ----------
 js = patch(js, 'const SEED = (() => {', 'const SEED = REAL ? new Proxy({}, { get: (t, k) => (typeof k === "string" ? {} : undefined) }) : (() => {', 'seed proxy')
