@@ -64,7 +64,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 
 <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:18px">
 <div style="flex:1 1 420px">
-<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">{{dashTitle}}</h1>
+<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{dashTitle}}</h1>
 <p style="margin:4px 0 0;font-size:14px;color:#4A5260">{{dashSub}}</p>
 </div>
 <div role="group" aria-label="Rows to show" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px">
@@ -114,7 +114,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </sc-if>
 <sc-if value="{{isSales}}" hint-placeholder-val="{{ false }}">
 <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:16px;flex:none">
-<div style="flex:1 1 420px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">Team sales metrics</h1><p style="margin:4px 0 0;font-size:14px;color:#4A5260">Revenue against target, then the numbers behind it. Click a period for the leaderboard by 12m revenue.</p></div>
+<div style="flex:1 1 420px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">Team sales metrics</h1><p style="margin:4px 0 0;font-size:14px;color:#4A5260">Revenue against target, then the numbers behind it. Click a period for the leaderboard by 12m revenue.</p></div>
 <div role="group" aria-label="Rows to show" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px"><sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{v.go}}" aria-pressed="{{v.on}}" style="{{v.style}}">{{v.label}}</button></sc-for></div>
 <button type="button" role="switch" aria-checked="{{convOn}}" onClick="{{toggleConv}}" style="display:inline-flex;align-items:center;gap:10px;height:44px;box-sizing:border-box;padding:0 17px;border:1px solid #ECEBF1;border-radius:10px;background:#fff;color:#071424;font-size:13px;font-weight:700;cursor:pointer;outline:none;font-family:inherit"><span style="position:relative;width:34px;height:20px;border-radius:100px;background:{{convTrack}};flex:none"><span style="position:absolute;top:2px;left:{{convKnob}};width:16px;height:16px;border-radius:100px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Conversions {{convWord}}</button>
 </div>
@@ -142,7 +142,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </sc-if>
 <sc-if value="{{isPipe}}" hint-placeholder-val="{{ false }}">
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
-<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">{{pipe.title}}</h1><sc-if value="{{pipe.isMgrV}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Whose pipeline" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{pipe.scopes}}" as="sc" hint-placeholder-count="2"><button type="button" onClick="{{sc.go}}" aria-pressed="{{sc.on}}" style="{{sc.style}}">{{sc.label}}</button></sc-for></div></sc-if><span style="margin-right:auto"></span>
+<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{pipe.title}}</h1><sc-if value="{{pipe.isMgrV}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Whose pipeline" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{pipe.scopes}}" as="sc" hint-placeholder-count="2"><button type="button" onClick="{{sc.go}}" aria-pressed="{{sc.on}}" style="{{sc.style}}">{{sc.label}}</button></sc-for></div></sc-if><span style="margin-right:auto"></span>
 <span style="display:inline-flex;align-items:center;gap:12px;height:40px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid #ECEBF1;font-size:13px;font-weight:700"><span style="color:#D10000">● {{pipe.nOd}} overdue</span><span style="color:#B85A00">● {{pipe.nTd}} today</span></span>
 <button type="button" role="switch" aria-checked="{{pipe.dueOn}}" onClick="{{pipe.toggleDue}}" style="display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px;border:1px solid #ECEBF1;border-radius:10px;background:#fff;color:#071424;font:inherit;font-size:13px;font-weight:700;cursor:pointer"><span style="position:relative;width:34px;height:20px;border-radius:100px;background:{{pipe.dueTrack}};flex:none"><span style="position:absolute;top:2px;left:{{pipe.dueKnob}};width:16px;height:16px;border-radius:100px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Only due this month</button>
 <button type="button" role="switch" aria-checked="{{pipe.wonOn}}" onClick="{{pipe.toggleWon}}" style="display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px;border:1px solid #ECEBF1;border-radius:10px;background:#fff;color:#071424;font:inherit;font-size:13px;font-weight:700;cursor:pointer"><span style="position:relative;width:34px;height:20px;border-radius:100px;background:{{pipe.wonTrack}};flex:none"><span style="position:absolute;top:2px;left:{{pipe.wonKnob}};width:16px;height:16px;border-radius:100px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Show closed won</button>
@@ -168,7 +168,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 <sc-if value="{{isOpp}}" hint-placeholder-val="{{ false }}">
 <sc-if value="{{op.inAdd}}" hint-placeholder-val="{{ false }}">
 <div style="max-width:620px;width:100%;margin:0 auto">
-<h1 style="margin:0 0 4px;font-weight:800;font-size:26px;line-height:1.2">New opportunity</h1>
+<h1 style="margin:0 0 4px;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">New opportunity</h1>
 <p style="margin:0 0 20px;font-size:14px;color:#4A5260">It lands in the business month of the booked date.</p>
 <div style="background:#fff;border:1px solid #ECEBF1;border-radius:14px;padding:24px;box-shadow:0 1px 2px rgba(7,20,36,.04);display:grid;gap:18px">
 <label><span style="display:block;font-size:13px;font-weight:700;color:#071424;margin-bottom:6px">Business name *</span><input type="text" value="{{op.nd.name}}" onInput="{{op.setNd.name}}" placeholder="Business name" style="width:100%;box-sizing:border-box;height:44px;border:1px solid #DCD9E5;border-radius:10px;padding:0 12px;font:inherit;font-size:15px;background:#fff"></label>
@@ -183,7 +183,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </sc-if>
 <sc-if value="{{op.pickMonth}}" hint-placeholder-val="{{ true }}">
 <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin-bottom:18px">
-<div style="flex:1 1 420px"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">{{op.title}}</h1><sc-if value="{{op.isMgrV}}" hint-placeholder-val="{{ true }}"><sc-if value="{{op.multiYear}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Business year" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{op.years}}" as="oy" hint-placeholder-count="2"><button type="button" onClick="{{oy.go}}" aria-pressed="{{oy.on}}" style="{{oy.style}}">{{oy.label}}</button></sc-for></div></sc-if><div role="group" aria-label="Whose opportunities" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{op.scopes}}" as="sc" hint-placeholder-count="2"><button type="button" onClick="{{sc.go}}" aria-pressed="{{sc.on}}" style="{{sc.style}}">{{sc.label}}</button></sc-for></div></sc-if></div><p style="margin:4px 0 0;font-size:14px;color:#4A5260">Pick a business month to see its opportunities.</p></div>
+<div style="flex:1 1 420px"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{op.title}}</h1><sc-if value="{{op.isMgrV}}" hint-placeholder-val="{{ true }}"><sc-if value="{{op.multiYear}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Business year" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{op.years}}" as="oy" hint-placeholder-count="2"><button type="button" onClick="{{oy.go}}" aria-pressed="{{oy.on}}" style="{{oy.style}}">{{oy.label}}</button></sc-for></div></sc-if><div role="group" aria-label="Whose opportunities" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px"><sc-for list="{{op.scopes}}" as="sc" hint-placeholder-count="2"><button type="button" onClick="{{sc.go}}" aria-pressed="{{sc.on}}" style="{{sc.style}}">{{sc.label}}</button></sc-for></div></sc-if></div><p style="margin:4px 0 0;font-size:14px;color:#4A5260">Pick a business month to see its opportunities.</p></div>
 <button type="button" onClick="{{op.openAdd}}" style="height:44px;padding:0 18px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer">+ Add opportunity</button>
 </div>
 <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
@@ -202,7 +202,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </div>
 </sc-if>
 <sc-if value="{{op.inList}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto">
-<h1 style="margin:0 0 6px;font-weight:800;font-size:26px;line-height:1.2">{{op.mTitle}}</h1>
+<h1 style="margin:0 0 6px;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{op.mTitle}}</h1>
 <p style="margin:0 0 18px;font-size:14px;color:#4A5260">{{op.mSub}}</p>
 <div style="display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap">
 <button type="button" onClick="{{op.openAdd}}" style="height:36px;padding:0 16px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer">+ Add opportunity</button>
@@ -230,7 +230,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 <sc-if value="{{op.inOpp}}" hint-placeholder-val="{{ false }}">
 <div style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;flex:none">
-<div style="flex:1 1 300px;min-width:0"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">{{od.name}}</h1><div style="font-size:14px;color:#4A5260;margin-top:2px">{{od.sector}} · Sales head: <b style="color:#071424">{{od.rep}}</b></div></div>
+<div style="flex:1 1 300px;min-width:0"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{od.name}}</h1><div style="font-size:14px;color:#4A5260;margin-top:2px">{{od.sector}} · Sales head: <b style="color:#071424">{{od.rep}}</b></div></div>
 <sc-if value="{{hasOppCalls}}" hint-placeholder-val="{{ false }}"><sc-for list="{{oppCalls}}" as="ocl" hint-placeholder-count="1"><button type="button" onClick="{{ocl.go}}" style="display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid #DCCBFB;border-radius:9px;background:#EFE8FD;color:#3C1A99;font:inherit;font-size:12px;font-weight:800;cursor:pointer">🎧 {{ocl.title}}</button></sc-for></sc-if><span style="font-size:13px;color:#8C8AA3">{{od.saved}}</span>
 </div>
 <div style="flex:none;margin-bottom:14px;background:#fff;border:1px solid #ECEBF1;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:12px 18px">
@@ -359,7 +359,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </div></div></sc-if>
 <sc-if value="{{noAccess}}" hint-placeholder-val="{{ false }}"><div style="max-width:460px;margin:80px auto;text-align:center"><h1 style="margin:0 0 8px;font-size:24px;font-weight:800">No tabs switched on yet</h1><p style="margin:0;font-size:14px;color:#4A5260">Ask your manager to turn on access for you in Setup → Reps.</p></div></sc-if>
 <sc-if value="{{isDev}}" hint-placeholder-val="{{ false }}">
-<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;margin-right:auto">Training &amp; development</h1><sc-if value="{{dev.canAdd}}" hint-placeholder-val="{{ true }}"><sc-if value="{{dev.isScr}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dev.openScr}}" style="height:40px;padding:0 16px;border:1px solid #5400D4;border-radius:10px;background:#fff;color:#5400D4;font:inherit;font-size:14px;font-weight:700;cursor:pointer">+ Add script</button></sc-if><sc-if value="{{dev.notScr}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dev.openAdd}}" style="height:40px;padding:0 16px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer">{{dev.btnLabel}}</button></sc-if></sc-if></div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;margin-right:auto;line-height:44px;min-height:44px">Training &amp; development</h1><sc-if value="{{dev.canAdd}}" hint-placeholder-val="{{ true }}"><sc-if value="{{dev.isScr}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dev.openScr}}" style="height:40px;padding:0 16px;border:1px solid #5400D4;border-radius:10px;background:#fff;color:#5400D4;font:inherit;font-size:14px;font-weight:700;cursor:pointer">+ Add script</button></sc-if><sc-if value="{{dev.notScr}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{dev.openAdd}}" style="height:40px;padding:0 16px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer">{{dev.btnLabel}}</button></sc-if></sc-if></div>
 <sc-if value="{{dev.multiCat}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;{{calls.hlTab}}"><sc-for list="{{dev.cats}}" as="dc" hint-placeholder-count="4"><button type="button" onClick="{{dc.go}}" aria-pressed="{{dc.on}}" style="{{dc.st}}"><span aria-hidden="true">{{dc.icon}}</span>{{dc.label}}</button></sc-for></div></sc-if>
 
 <sc-if value="{{dev.isScr}}" hint-placeholder-val="{{ true }}">
@@ -532,7 +532,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </sc-if>
 </sc-if>
 <sc-if value="{{isTlog}}" hint-placeholder-val="{{ false }}">
-<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;margin-right:auto">{{tl.title}}</h1>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;margin-right:auto;line-height:44px;min-height:44px">{{tl.title}}</h1>
 <div role="group" aria-label="Whose numbers" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;flex-wrap:wrap"><sc-for list="{{tl.who}}" as="w" hint-placeholder-count="5"><button type="button" onClick="{{w.go}}" aria-pressed="{{w.on}}" style="{{w.style}}">{{w.label}}</button></sc-for></div></div>
 <div style="background:#fff;border:1px solid #ECEBF1;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(7,20,36,.04)">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid #E6E3EE">
@@ -556,7 +556,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </sc-if>
 <sc-if value="{{isLog}}" hint-placeholder-val="{{ false }}">
 <div style="max-width:920px;margin:0 auto">
-<h1 style="margin:0 0 16px;font-weight:800;font-size:28px;line-height:1.15">Log my month</h1>
+<h1 style="margin:0 0 16px;font-weight:800;font-size:28px;line-height:1.15;line-height:44px;min-height:44px">Log my month</h1>
 
 
 <div style="background:#fff;border:1px solid #ECEBF1;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(7,20,36,.04)">
@@ -591,7 +591,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </div>
 </sc-if>
 <sc-if value="{{isSetup}}" hint-placeholder-val="{{ false }}">
-<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2">Setup</h1>
+<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">Setup</h1>
 <p style="margin:4px 0 20px;font-size:14px;color:#4A5260">Only managers can see this page.</p>
 <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
 <nav aria-label="Setup sections" style="flex:1 1 180px;max-width:220px;background:#fff;border:1px solid #ECEBF1;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:8px">
