@@ -16,6 +16,7 @@ const seed = [
   { kind: 'opp', rkey: 'k2', owner: 'r2', data: { key: 'k2', name: 'Beta Corp', domain: 'beta.com', booked: '2026-12-03', sat: '', rec: '', notes0: '', pid: 'r2', status: 'Upside', m: 11 } },
   { kind: 'opp', rkey: 'k3', owner: 'mgr', data: { key: 'k3', name: 'Manager Deal', domain: 'mgr.com', booked: '2026-12-05', sat: '', rec: '', notes0: '', pid: 'mgr', status: 'In Play/Live', m: 11 } },
   { kind: 'log', rkey: 'r1|2026-12-15', owner: 'r1', data: { de: 40, dc: 30, dcn: 8, bk: 1 } },
+  { kind: 'call', rkey: 't1', owner: 'team', data: { id: 't1', title: 'Best discovery call', link: 'https://app.salesloft.com/t', pid: 'mgr', opp: '', training: true, type: 'Demo', date: '2026-12-01', moments: [{ ts: '03:00', text: 'Watch how she handles price' }], by: 'mgr', added: '2026-12-02' } },
   { kind: 'call', rkey: 'c1', owner: 'r1', data: { id: 'c1', title: 'Acme Ltd', link: 'https://app.salesloft.com/x', pid: 'r1', opp: 'k1', type: 'Demo', date: '2026-12-04', moments: [{ ts: '01:10', text: 'Strong opener' }], by: 'r1', added: '2026-12-05' } },
 ];
 const db = new Map(seed.map((r) => [r.kind + '|' + r.rkey, { ...r }]));
@@ -30,7 +31,7 @@ const fake = {
   }),
   channel: () => ({ on() { return this; }, subscribe() { return this; } }),
 };
-const visible = [...db.values()].filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid);
+const visible = [...db.values()].filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid || (r.kind === 'call' && r.owner === 'team'));
 const loaded = fromRows(visible);
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const ry = rollYear(loaded.months, loaded.years, today);
