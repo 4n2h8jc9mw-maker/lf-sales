@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/src/app.css"></head><body><div id="app"></div>
+<script type="module">
+// Rep test harness: mounts the app exactly as main.js does for a signed-in rep,
+// with a fake database that applies the same rules as the live row-level security.
+import { mount } from '/src/dc.js';
+import { rollYear } from '/src/years.js';
+import template from '/src/template.html?raw';
+import { fromRows, startSync, toRecords } from '/src/sync.js';
+const T = '033bb17c-b159-4508-b42d-8284427d9917';
+const me = { email: 'rita@test.invalid', team_id: T, pid: 'r1', role: 'rep', name: 'Rita Rep' };
+const R = (name, email) => ({ name, email, campaign: '', start: '2025-06-01', leave: '', status: 'Active', de: 50, dc: 40, dcn: 10, rev: Array(12).fill(5000), stints: [] });
+const seed = [
+  { kind: 'setting', rkey: 'reps', owner: null, data: { mgr: { ...R('Matt Manager', 'mgr@test.invalid'), pm: true }, r1: R('Rita Rep', 'rita@test.invalid'), r2: R('Sam Seller', 'sam@test.invalid') } },
+  { kind: 'setting', rkey: 'hols', owner: null, data: {} },
+  { kind: 'opp', rkey: 'k1', owner: 'r1', data: { key: 'k1', name: 'Acme Ltd', domain: 'acme.com', booked: '2026-12-02', sat: '2026-12-04', rec: '', notes0: '', pid: 'r1', status: 'In Play/Live', m: 11 } },
+  { kind: 'opp', rkey: 'k2', owner: 'r2', data: { key: 'k2', name: 'Beta Corp', domain: 'beta.com', booked: '2026-12-03', sat: '', rec: '', notes0: '', pid: 'r2', status: 'Upside', m: 11 } },
+  { kind: 'opp', rkey: 'k3', owner: 'mgr', data: { key: 'k3', name: 'Manager Deal', domain: 'mgr.com', booked: '2026-12-05', sat: '', rec: '', notes0: '', pid: 'mgr', status: 'In Play/Live', m: 11 } },
+  { kind: 'log', rkey: 'r1|2026-12-15', owner: 'r1', data: { de: 40, dc: 30, dcn: 8, bk: 1 } },
+  { kind: 'call', rkey: 'c1', owner: 'r1', data: { id: 'c1', title: 'Acme Ltd', link: 'https://app.salesloft.com/x', pid: 'r1', opp: 'k1', type: 'Demo', date: '2026-12-04', moments: [{ ts: '01:10', text: 'Strong opener' }], by: 'r1', added: '2026-12-05' } },
+];
+const db = new Map(seed.map((r) => [r.kind + '|' + r.rkey, { ...r }]));
+window.__db = db; window.__log = []; window.__status = [];
+const REP = new Set(['opp', 'oppEd', 'log', 'note', 'call']);
+const ok = (r) => REP.has(r.kind) && r.owner === me.pid;
+const fake = {
+  from: () => ({
+    upsert: async (rows) => { if (window.__fail) { window.__log.push({ op: 'upsert-failed' }); return { error: { message: 'Failed to fetch' } }; } const bad = rows.filter((r) => !ok(r) && !(db.get(r.kind + '|' + r.rkey) && false)); window.__log.push({ op: 'upsert', rows: rows.map((r) => r.kind + '|' + r.rkey + ' owner=' + r.owner), bad: bad.length }); if (bad.length) return { error: { message: 'new row violates row-level security policy for table "records"' } }; rows.forEach((r) => db.set(r.kind + '|' + r.rkey, r)); return { error: null }; },
+    delete: () => ({ match: async (m) => { const k = m.kind + '|' + m.rkey, row = db.get(k); const allowed = row && REP.has(row.kind) && row.owner === me.pid; window.__log.push({ op: 'delete', k, deletedInDb: !!allowed }); if (allowed) db.delete(k); return { error: null }; } }),
+    select: () => ({ eq: () => ({ eq: async () => ({ data: [], error: null }) }) }),
+  }),
+  channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+};
+const visible = [...db.values()].filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid);
+const loaded = fromRows(visible);
+const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ry = rollYear(loaded.months, loaded.years, today);
+if (ry.changed || !loaded.months) { loaded.months = ry.months; loaded.years = ry.years; }
+globalThis.__BASE_MONTHS__ = ry.months;
+const { Component } = await import('/src/component.js');
+const comp = new Component({});
+Object.assign(comp.state, loaded);
+comp.auth = { role: 'rep', pid: me.pid, name: me.name, email: me.email, signOut() { window.__signedOut = true; }, invite: null };
+Object.assign(comp.state, { role: 'rep', asRep: me.pid, page: 'dash' });
+window.comp = comp; window.toRecords = toRecords;
+// What a rep changed locally that the app will never send to the database (silently dropped).
+const base = new Map([...toRecords(comp.state)].map(([k, r]) => [k, JSON.stringify(r.data)]));
+window.__dropped = () => [...toRecords(comp.state)].filter(([k, r]) => base.get(k) !== JSON.stringify(r.data) && !(me.role === 'manager' || (REP.has(r.kind) && r.owner === me.pid))).map(([k]) => k);
+mount(template, comp, document.getElementById('app'));
+startSync({ supabase: fake, comp, teamId: T, me, rows: visible, onStatus: (s, m) => window.__status.push(s + (m ? ': ' + m : '')) });
+window.__ready = true;
+</script></body></html>

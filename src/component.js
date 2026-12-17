@@ -192,14 +192,16 @@ class Component extends DCLogic {
     const LK = [['e', 'Enrichments'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings']];
     const mk = (d, k, l, dis) => { const v = this.day(lpid, d) || {}; return { show: !dis, dash: !!dis, val: v[k] ? String(v[k]) : '', label: fmt(d) + ' ' + l, set: (e) => { const pid0 = this.state.pid; this.state.pid = lpid; this.setVal(d, k, e.target.value); this.state.pid = pid0; } }; };
     const isHol = (d) => (S.hols[lpid] || []).some((h) => d >= h.from && d <= h.to);
-    const lmi = S.lmonth == null ? cm : S.lmonth, lm = S.months[lmi];
+    const PYK = Object.keys(S0.years || {}).filter((y) => S0.years[y][11].to < S0.months[0].from).sort().pop(), PYM = PYK ? S0.years[PYK] : null, LMS = PYM ? [...PYM, ...S0.months] : S0.months, LOFF = PYM ? 12 : 0;
+    const lmIdx = (d) => LMS.findIndex((m) => d >= m.from && d <= m.to), wkIn = (d) => { const st = LMS[lmIdx(d) >= LOFF ? LOFF : 0].from; return Math.floor(Math.round((pd(d) - pd(st)) / 864e5) / 7) + 1; };
+    const lmi = S.lmon == null || !LMS[S.lmon] ? cm + LOFF : S.lmon, lm = LMS[lmi];
     const sumOf = (ds) => { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0 }; ds.forEach((d) => { const v = this.day(lpid, d) || {}; t.e += +v.e || 0; if (!isWE(d)) ['c', 'cn', 'p', 'b'].forEach((k) => { t[k] += +v[k] || 0; }); }); return t; };
     const lrows = [], all = [];
     for (let w = lm.from; w <= lm.to; w = add(w, 7)) {
       const wdays = [0, 1, 2, 3, 4, 5, 6].map((k) => add(w, k)).filter((d) => d <= lm.to);
       all.push(...wdays);
       const st = sumOf(wdays);
-      lrows.push({ isWeek: true, isDay: false, label: 'Week ' + this.weekOf(w) + ' · ' + fmt(w) + ' – ' + fmt(wdays[Math.min(4, wdays.length - 1)]), sub: LK.map(([k]) => String(st[k])) });
+      lrows.push({ isWeek: true, isDay: false, label: 'Week ' + wkIn(w) + ' · ' + fmt(w) + ' – ' + fmt(wdays[Math.min(4, wdays.length - 1)]), sub: LK.map(([k]) => String(st[k])) });
       wdays.filter((d) => !isWE(d)).forEach((d) => {
         const hol = isHol(d), fut = d > TODAY, tag = d === TODAY ? 'Today' : hol ? 'Holiday' : '';
         lrows.push({ isWeek: false, isDay: true, label: fmt(d, { weekday: 'short', day: 'numeric' }), tag, tagBg: d === TODAY ? '#fff' : '#F1F1F4', tagFg: d === TODAY ? '#5400D4' : '#4A5260', st: d === TODAY ? 'background:#C9B4F7;font-weight:700;' : '', inputs: LK.map(([k, l]) => mk(d, k, l, hol || fut)) });
@@ -211,18 +213,18 @@ class Component extends DCLogic {
     const lt = sumOf(all);
     const wdn = all.filter((d) => !isWE(d) && !isHol(d)).length, wdDone = all.filter((d) => !isWE(d) && !isHol(d) && d <= TODAY).length;
     const lg = {
-      who: lname, date: S.date, monthLabel: MN[lmi] + ' ' + lm.to.slice(0, 4), context: fmt(lm.from) + ' – ' + fmt(lm.to) + ' · ' + wdDone + ' of ' + wdn + ' working days done',
-      rows: lrows, tot: LK.map(([k]) => lt[k].toLocaleString('en-GB')), totLabel: MN[lmi] + ' total',
+      who: lname, date: S.date, monthLabel: MN[lmi % 12] + ' ' + lm.to.slice(0, 4), context: fmt(lm.from) + ' – ' + fmt(lm.to) + ' · ' + wdDone + ' of ' + wdn + ' working days done',
+      rows: lrows, tot: LK.map(([k]) => lt[k].toLocaleString('en-GB')), totLabel: MN[lmi % 12] + ' total',
       saved: S.saved || 'Autosave on', savedIcon: S.saved ? '✓' : '●', savedFg: S.saved ? '#007A3D' : '#4A5260',
-      pickDate: (e) => { const v = e.target.value; const i = this.monthOf(v); if (v && i >= 0) this.setState({ date: v, lmonth: i, saved: '' }); },
-      prev: () => this.setState({ lmonth: Math.max(0, lmi - 1), saved: '' }),
-      next: () => this.setState({ lmonth: Math.min(11, lmi + 1), saved: '' }),
-      thisMonth: () => this.setState({ lmonth: cm, date: TODAY, saved: '' })
+      pickDate: (e) => { const v = e.target.value; const i = lmIdx(v); if (v && i >= 0) this.setState({ date: v, lmon: i, saved: '' }); },
+      prev: () => this.setState({ lmon: Math.max(0, lmi - 1), saved: '' }),
+      next: () => this.setState({ lmon: Math.min(LMS.length - 1, lmi + 1), saved: '' }),
+      thisMonth: () => this.setState({ lmon: cm + LOFF, date: TODAY, saved: '' })
     };
 
     /* team numbers (manager) */
     const tlWho = S.tlWho || 'team', tlIds = tlWho === 'team' ? Object.keys(S.reps).filter((id) => !S.reps[id].pm && SEED[id]) : [tlWho];
-    const tmi = S.tlmonth == null ? cm : S.tlmonth, tmm = S.months[tmi];
+    const tmi = S.tlmon == null || !LMS[S.tlmon] ? cm + LOFF : S.tlmon, tmm = LMS[tmi];
     const TK = [['e', 'Enrich'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings'], ['s', 'Sats']];
     const xpd = { e: X.epd, c: X.cpd, cn: X.cpd * X.cc / 100, p: X.cpd * X.cc / 100 * X.cp / 100, b: X.cpd * X.cc / 100 * X.cp / 100 * X.pb / 100, s: X.bpd };
     const onHol = (id, d) => (S.hols[id] || []).some((h) => d >= h.from && d <= h.to);
@@ -239,13 +241,13 @@ class Component extends DCLogic {
         rowsW.push({ isWeek: false, isDay: true, label: fmt(d, { weekday: 'short', day: 'numeric' }), tag: d === TODAY ? 'Today' : hol ? 'Holiday' : '', rowBg: d === TODAY ? '#F3EDFF' : '', cells: TK.map(([k]) => (d > TODAY || hol ? { v: '—', col: '#C8C6D2', bg: 'transparent' } : cell(t[k], xpd[k] * h, true))) }); });
       const we = add(w, 5); if (we <= tmm.to && we <= TODAY) { const t1 = dayTot(we), t2 = dayTot(add(w, 6)); wt.e += t1.e + t2.e; }
       TK.forEach(([k]) => { allT[k] += wt[k]; allX[k] += wx[k]; });
-      tlRows.push({ isWeek: true, isDay: false, label: 'Week ' + this.weekOf(w) + ' · ' + fmt(w) + ' – ' + fmt(days[days.length - 1]), cells: TK.map(([k]) => (w > TODAY ? { v: '', col: '#8C8AA3', bg: 'transparent' } : cell(wt[k], wx[k], true))) }, ...rowsW);
+      tlRows.push({ isWeek: true, isDay: false, label: 'Week ' + wkIn(w) + ' · ' + fmt(w) + ' – ' + fmt(days[days.length - 1]), cells: TK.map(([k]) => (w > TODAY ? { v: '', col: '#8C8AA3', bg: 'transparent' } : cell(wt[k], wx[k], true))) }, ...rowsW);
     }
     const tl = { title: tlWho === 'team' ? 'Team numbers' : ((S.reps[tlWho] || {}).name || '') + "'s numbers",
       who: [{ id: 'team', name: 'Team' }, ...Object.keys(S.reps).filter((id) => !S.reps[id].pm).map((id) => ({ id, name: S.reps[id].name }))].map((o) => ({ label: o.name, on: o.id === tlWho, go: () => this.setState({ tlWho: o.id }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (o.id === tlWho ? '#071424' : 'transparent') + ';color:' + (o.id === tlWho ? '#fff' : '#4A5260') })),
-      heads: TK.map(([, l]) => l), rows: tlRows, monthLabel: MN[tmi] + ' ' + tmm.to.slice(0, 4), range: fmt(tmm.from) + ' – ' + fmt(tmm.to),
+      heads: TK.map(([, l]) => l), rows: tlRows, monthLabel: MN[tmi % 12] + ' ' + tmm.to.slice(0, 4), range: fmt(tmm.from) + ' – ' + fmt(tmm.to),
       tot: TK.map(([k]) => ({ v: allT[k].toLocaleString('en-GB'), exp: 'of ' + Math.round(allX[k]).toLocaleString('en-GB'), col: allX[k] > 0 && allT[k] < allX[k] * 0.995 ? '#D10000' : '#007A3D' })),
-      prev: () => this.setState({ tlmonth: Math.max(0, tmi - 1) }), next: () => this.setState({ tlmonth: Math.min(11, tmi + 1) }), thisMonth: () => this.setState({ tlmonth: cm }) };
+      prev: () => this.setState({ tlmon: Math.max(0, tmi - 1) }), next: () => this.setState({ tlmon: Math.min(LMS.length - 1, tmi + 1) }), thisMonth: () => this.setState({ tlmon: cm + LOFF }) };
 
     const DEV_CATS = [['script', 'Scripts', '💬'], ['calls', 'Calls to watch', '🎧']];
     const devCat = S.devCat === 'calls' ? 'calls' : 'script', isMgrD = S.role !== 'rep', meD = S.role === 'rep' ? S.asRep : 'mgr';
@@ -593,7 +595,7 @@ class Component extends DCLogic {
       if (sel.status === 'Closed won' && !e.status) base.push({ d: wdc(add(sel.liveD || sel.satD, 6) > TODAY ? TODAY : add(sel.liveD || sel.satD, 6)), type: 'Closed won', text: 'Order signed · ' + sel.val });
       const evs = [...base, ...(e.ev || []).filter((x) => x.type !== 'Sat')].sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
       const satKnown = !sel.isNew || sel.hasSat;
-      const updNew = (patch, extra) => { const list = (S.oppNew || []).map((n) => (n.key === sel.key ? { ...n, ...patch } : n)); const nn = list.find((n) => n.key === sel.key); const d = nn.sat || nn.booked, m = S.months.findIndex((mm) => d >= mm.from && d <= mm.to); nn.m = m < 0 ? nn.m : m; this.setState({ oppNew: list, oppM: nn.m, ...(extra || {}) }); };
+      const updNew = (patch, extra) => { const list = (S0.oppNew || []).map((n) => (n.key === sel.key ? { ...n, ...patch } : n)); const nn = list.find((n) => n.key === sel.key); const d = nn.sat || nn.booked, m = S.months.findIndex((mm) => d >= mm.from && d <= mm.to); nn.m = m < 0 ? nn.m : m; this.setState({ oppNew: list, oppM: nn.m, ...(extra || {}) }); };
       const ROLES = { 'Decision maker': ['#071424', '#fff'], Champion: ['#EFE8FD', '#5400D4'], Influencer: ['#FFF2C2', '#7A5600'], User: ['#EEEEF2', '#4A5260'] };
       const seedC = sel.isNew || sel.contact === '—' ? [] : [{ name: sel.contact.split(' · ')[0], title: sel.contact.split(' · ')[1] || '', role: 'Decision maker', email: sel.contact.split(' · ')[0].toLowerCase().replace(' ', '.') + '@' + (sel.domain || sel.name.split(' ')[0].toLowerCase() + '-' + (sel.sector || '').split(' ')[0].toLowerCase() + '.co.uk'), phone: '07' + String(700000000 + (sel.name.length * 7919 % 99999999)).slice(0, 9) }];
       const cl = e.contacts || seedC, nc = { name: '', title: '', role: 'Champion', email: '', phone: '', ...(S.nc || {}) };
@@ -664,20 +666,21 @@ class Component extends DCLogic {
     const FL = ['All', 'Closed won', 'Pledge', 'Upside', 'In Play/Live', 'Old & Cold'];
     const opFilters = FL.map((f) => ({ label: f, n: f === 'All' ? allRows.length : allRows.filter((o) => o.status === f).length, on: oF === f, go: () => this.setState({ oppF: f }), st: 'height:36px;padding:0 14px;border-radius:100px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (oF === f ? '#071424' : '#ECEBF1') + ';background:' + (oF === f ? '#071424' : '#fff') + ';color:' + (oF === f ? '#fff' : '#071424') }));
     const nd = { name: '', domain: '', li: '', booked: TODAY, rec: '', noRec: false, notes: '', pid: S.role === 'rep' ? S.asRep : Object.keys(S.reps).filter((id) => !S.reps[id].pm)[0], ...(S.nd || {}) };
-    const ndMi = S.months.findIndex((m) => nd.booked >= m.from && nd.booked <= m.to);
+    const ndF = (() => { for (const [y, ms] of [[baseKey, S0.months], ...Object.entries(S0.years || {})]) { const i = ms.findIndex((m) => nd.booked >= m.from && nd.booked <= m.to); if (i >= 0 && (y === baseKey || ms[11].to < S0.months[0].from)) return { y, ms, i }; } return null; })();
+    const ndMi = ndF ? ndF.i : -1, ndMs = ndF ? ndF.ms : S.months;
     const setNd = Object.fromEntries(['name', 'domain', 'li', 'booked', 'rec', 'pid', 'notes'].map((k) => [k, (ev) => this.setState({ nd: { ...nd, [k]: ev.target.value }, ndErr: '' })]));
-    const opAdd = { inAdd: !!S.adding, nd, setNd, showRec: !nd.noRec, toggleNoRec: () => this.setState({ nd: { ...nd, noRec: !nd.noRec }, ndErr: '' }), ndErr: S.ndErr || '', hasErr: !!S.ndErr, ndMonth: ndMi >= 0 ? 'Goes into ' + MN[ndMi] + ' ' + new Date((new Date(S.months[ndMi].from).getTime() + new Date(S.months[ndMi].to).getTime()) / 2).getFullYear() + ' ('  + fmt(S.months[ndMi].from) + ' – ' + fmt(S.months[ndMi].to) + ')' : 'Outside this business year',
+    const opAdd = { inAdd: !!S.adding, nd, setNd, showRec: !nd.noRec, toggleNoRec: () => this.setState({ nd: { ...nd, noRec: !nd.noRec }, ndErr: '' }), ndErr: S.ndErr || '', hasErr: !!S.ndErr, ndMonth: ndMi >= 0 ? 'Goes into ' + MN[ndMi] + ' ' + new Date((new Date(ndMs[ndMi].from).getTime() + new Date(ndMs[ndMi].to).getTime()) / 2).getFullYear() + ' ('  + fmt(ndMs[ndMi].from) + ' – ' + fmt(ndMs[ndMi].to) + ')' : 'Outside this business year and last year',
       ndReps: [{ id: 'mgr', name: 'Me (manager)', sel: nd.pid === 'mgr' }, ...Object.keys(S.reps).filter((id) => !S.reps[id].pm).map((id) => ({ id, name: S.reps[id].name, sel: id === nd.pid }))],
       openAdd: () => this.setState({ adding: true, addFrom: oM, nd: oM >= 0 && !(TODAY >= S.months[oM].from && TODAY <= S.months[oM].to) ? { booked: S.months[oM].from } : null, ndErr: '', oppSel: null }),
       cancelAdd: () => this.setState({ adding: false, nd: null, ndErr: '', oppM: S.addFrom == null || S.addFrom < 0 ? null : S.addFrom }),
       saveAdd: () => { const dm = nd.domain.trim().replace(/^https?:\/\//, '').replace(/^www\./i, '').replace(/\/.*$/, '');
         if (!nd.name.trim()) return this.setState({ ndErr: 'Add the business name.' });
         if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(dm)) return this.setState({ ndErr: 'Add a valid domain, e.g. company.co.uk' });
-        if (ndMi < 0) return this.setState({ ndErr: 'Booked date must be inside the business year.' });
+        if (ndMi < 0) return this.setState({ ndErr: 'Booked date must be in this business year or last year.' });
         if (!nd.noRec && !nd.rec.trim()) return this.setState({ ndErr: 'Add the Salesloft recording, or tick “No call recording” and add notes.' });
         if (!nd.noRec && !/^https?:\/\//i.test(nd.rec.trim())) return this.setState({ ndErr: 'The recording link must start with https://' });
         if (nd.noRec && !nd.notes.trim()) return this.setState({ ndErr: 'No recording, so notes are required.' });
-        const key = 'new' + Date.now(); this.setState({ oppNew: [...(S.oppNew || []), { name: nd.name.trim(), domain: dm.toLowerCase(), booked: nd.booked, rec: nd.noRec ? '' : nd.rec.trim(), notes0: nd.noRec ? 'Salesloft call recording: none\n\n' + nd.notes.trim() : 'Salesloft call recording: ' + nd.rec.trim() + '\n', pid: nd.pid, status: 'In Play/Live', key, m: ndMi }], adding: false, nd: null, oppM: ndMi, oppSel: key }); } };
+        const key = 'new' + Date.now(); this.setState({ oppNew: [...(S0.oppNew || []), { name: nd.name.trim(), domain: dm.toLowerCase(), booked: nd.booked, rec: nd.noRec ? '' : nd.rec.trim(), notes0: nd.noRec ? 'Salesloft call recording: none\n\n' + nd.notes.trim() : 'Salesloft call recording: ' + nd.rec.trim() + '\n', pid: nd.pid, status: 'In Play/Live', key, m: ndMi }], adding: false, nd: null, oppY: ndF.y === baseKey ? null : ndF.y, oppM: ndMi, oppSel: key }); } };
     const op = { ...opAdd, filters: opFilters, rows: allRows, th: 'position:sticky;top:0;z-index:1;background:#FAFAFC;border-bottom:1px solid #ECEBF1;height:44px;padding:0 12px;font-size:12px;font-weight:700;color:#4A5260;text-align:center;white-space:nowrap;', qs: opQs, pickMonth: oM < 0 && !S.adding, inMonth: oM >= 0, inList: oM >= 0 && !sel && !S.adding, inOpp: !!sel && !S.adding, title: S.role === 'rep' || oScope === 'mine' ? 'My opportunities' : 'Team opportunities', isMgrV: S.role !== 'rep', scopes: [['team', 'Team'], ['mine', 'Mine']].map(([k, l]) => ({ label: l, on: oScope === k, go: () => this.setState({ pScope: k, oppSel: null }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (oScope === k ? '#071424' : 'transparent') + ';color:' + (oScope === k ? '#fff' : '#4A5260') })), months: opMonths, years: oppYears, multiYear: oppYears.length > 1, totN: opTot.n, totV: '£' + Math.round(opTot.v).toLocaleString('en-GB'),
       mTitle: oM >= 0 ? MN[oM] + ' opportunities' : '', mSub: oM >= 0 ? opMonths[oM].range + ' · ' + opMonths[oM].n + ' opps · ' + opMonths[oM].l + ' lives · ' + opMonths[oM].v : '', n: oM >= 0 ? opMonths[oM].n : 0, back: () => this.setState({ oppM: null, oppF: 'All', oppSel: null, adding: false }) };
     const navSt = (on) => 'display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:38px;padding:0 10px;margin:1px 0;border:0;outline:none;border-radius:9px;font:inherit;font-size:14px;font-weight:' + (on ? 700 : 500) + ';cursor:pointer;background:' + (on ? 'rgba(155,0,255,.22)' : 'transparent') + ';color:' + (on ? '#fff' : '#B9B3C9');
