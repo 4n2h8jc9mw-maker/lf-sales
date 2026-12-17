@@ -75,7 +75,14 @@ if (!URL || !KEY) {
       screen('<h1>No access yet</h1><p><b>' + esc(email) + '</b> isn\'t on a team. Ask your manager to add this email in <b>Setup → Reps</b>, then sign in again.</p><button id="so">Sign out</button>' + (error ? '<p class="msg err">' + esc(error.message) + '</p>' : ''));
       document.getElementById('so').onclick = signOut; return;
     }
-    const { data: rows, error: e2 } = await supabase.from('records').select('kind,rkey,owner,data').eq('team_id', me.team_id).limit(100000);
+    // The database returns at most 1,000 rows per request, so load in pages until everything is in.
+    const rows = []; let e2 = null;
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from('records').select('kind,rkey,owner,data').eq('team_id', me.team_id).order('kind').order('rkey').range(from, from + 999);
+      if (error) { e2 = error; break; }
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
     if (e2) { screen('<h1>Couldn\'t load data</h1><p class="msg err">' + esc(e2.message) + '</p>'); return; }
 
     const loaded = fromRows(rows || []);
