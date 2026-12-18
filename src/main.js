@@ -97,7 +97,7 @@ if (!URL || !KEY) {
     comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut, invite: isMgr ? invite : null };
     if (isMgr && comp.state.reps && comp.state.reps.mgr && !comp.state.reps.mgr.email) comp.state.reps = { ...comp.state.reps, mgr: { ...comp.state.reps.mgr, email } };
     const firstRep = Object.keys(comp.state.reps || {}).find((id) => !comp.state.reps[id].pm);
-    Object.assign(comp.state, isMgr ? { role: 'mgr', asRep: firstRep || 'mgr' } : { role: 'rep', asRep: me.pid, page: 'dash' });
+    Object.assign(comp.state, isMgr ? { role: 'mgr', asRep: firstRep || 'mgr', page: 'perf' } : { role: 'rep', asRep: me.pid, page: 'perf' });
 
     app.innerHTML = '';
     const badge = document.createElement('div'); badge.className = 'save'; badge.setAttribute('role', 'status'); document.body.appendChild(badge);
