@@ -67,56 +67,58 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </header>
 <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:{{contentPad}};width:100%;box-sizing:border-box">
 <sc-if value="{{isDash}}" hint-placeholder-val="{{ true }}">
-
-<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:18px">
-<div style="flex:1 1 420px">
-<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{dashTitle}}</h1>
-<p style="margin:4px 0 0;font-size:14px;color:#4A5260">{{dashSub}}</p>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px">
+<h1 style="margin:0;font-weight:800;font-size:26px;line-height:44px;min-height:44px">{{pr.title}}</h1>
+<sc-if value="{{pr.showRank}}" hint-placeholder-val="{{ false }}"><span title="Ranked by sats this period" style="padding:5px 12px;border-radius:99px;font-size:13px;font-weight:800;background:{{pr.rankBg}};color:{{pr.rankFg}}">{{pr.rankTxt}}</span></sc-if>
+<div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
+<sc-if value="{{pr.isRepP}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Whose numbers" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;height:44px;box-sizing:border-box"><sc-for list="{{pr.scopes}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.go}}" aria-pressed="{{s.on}}" style="{{s.st}}">{{s.l}}</button></sc-for></div></sc-if>
+<div role="group" aria-label="Period" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px"><sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{v.go}}" aria-pressed="{{v.on}}" style="{{v.style}}">{{v.label}}</button></sc-for></div>
 </div>
-<div role="group" aria-label="Rows to show" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px">
-<sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{v.go}}" aria-pressed="{{v.on}}" style="{{v.style}}">{{v.label}}</button></sc-for>
 </div>
-<button type="button" role="switch" aria-checked="{{convOn}}" onClick="{{toggleConv}}" style="display:inline-flex;align-items:center;gap:10px;height:44px;box-sizing:border-box;padding:0 17px;border:1px solid #ECEBF1;border-radius:10px;background:#fff;color:#071424;font-size:13px;font-weight:700;cursor:pointer;outline:none;font-family:inherit"><span style="position:relative;width:34px;height:20px;border-radius:100px;background:{{convTrack}};flex:none"><span style="position:absolute;top:2px;left:{{convKnob}};width:16px;height:16px;border-radius:100px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Conversions {{convWord}}</button>
-
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;background:#EFE8FD;border:1px solid #DCCDFB;border-radius:14px;padding:14px 18px;color:#2A0070">
+<span style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5400D4" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{pr.daysTxt}}</span>
+<span style="font-size:14px">{{pr.needLead}} <sc-for list="{{pr.needs}}" as="nd" hint-placeholder-count="3"><b style="font-weight:800;margin-right:10px">{{nd}}</b></sc-for></span>
 </div>
-
-<sc-if value="{{isRep}}" hint-placeholder-val="{{ false }}">
-<div role="tablist" aria-label="Whose KPIs" style="display:flex;gap:8px;border-bottom:1px solid #ECEBF1;margin-bottom:12px">
-<sc-for list="{{myTabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" onClick="{{t.go}}" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}</button></sc-for>
-</div>
-<p style="margin:0 0 12px;font-size:13px;color:#4A5260">{{myNote}}</p>
-</sc-if>
-<div style="display:flex;align-items:center;gap:10px;margin:0 0 10px;flex:none"><span style="font-size:13px;font-weight:700;color:#4A5260">{{pl.who}}</span><span style="display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:100px;font-size:12px;font-weight:800;letter-spacing:{{pl.wkLs}};background:{{pl.wkBg}};color:{{pl.wkCol}}">{{pl.wk}}</span></div>
-<div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;flex:none">
-<sc-for list="{{pl.cards}}" as="g" hint-placeholder-count="3">
-<div style="flex:1 1 200px;min-width:0;background:#fff;border:1px solid #ECEBF1;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:14px 16px">
-<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:700;color:#4A5260">{{g.label}}</span></div>
-<div style="display:flex;align-items:baseline;gap:8px;margin:6px 0 10px"><b style="font-size:24px;font-weight:800">{{g.ach}}</b><span style="font-size:13px;color:#8C8AA3">of {{g.tgt}}</span><b style="margin-left:auto;font-size:18px;font-weight:800;color:{{g.pcCol}}">{{g.pc}}</b></div>
-<div style="position:relative;height:12px;border-radius:100px;overflow:hidden;background:#F1EEF7"><div style="position:absolute;left:0;top:0;bottom:0;width:{{g.w}};background:#5400D4"></div><div style="position:absolute;top:0;bottom:0;right:0;left:{{g.w}};background:{{g.exCol}};border-left:2px solid #fff"></div></div>
-<div style="display:flex;justify-content:flex-end;margin-top:8px;font-size:12px"><b style="color:{{g.findCol}}">{{g.find}}</b></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+<sc-for list="{{pr.kpis}}" as="k" hint-placeholder-count="4">
+<div style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:16px 18px">
+<div style="font-size:13px;font-weight:700;color:#4A5260">{{k.label}}</div>
+<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px"><b style="font-size:28px;font-weight:800">{{k.val}}</b><span style="font-size:13px;color:#6B7390">/ {{k.tgt}}</span><b style="margin-left:auto;font-size:15px;color:{{k.col}}">{{k.pct}}</b></div>
+<div style="position:relative;height:10px;border-radius:99px;background:#EFEEF4;margin:12px 0 8px"><div style="position:absolute;left:0;top:0;bottom:0;border-radius:99px;width:{{k.w}};background:{{k.col}}"></div><div title="Where you should be today" style="position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#071424;left:{{k.pace}}"></div></div>
+<div style="font-size:12px;font-weight:700;color:{{k.col}}">{{k.note}}</div>
 </div>
 </sc-for>
 </div>
-
-
-<sc-if value="{{showMgrTabs}}" hint-placeholder-val="{{ false }}">
-<div role="tablist" aria-label="Table view" style="display:flex;gap:8px;border-bottom:1px solid #ECEBF1;margin-bottom:4px">
-<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" onClick="{{t.go}}" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}<sc-if value="{{t.mgr}}" hint-placeholder-val="{{ false }}"><span style="margin-left:8px;padding:2px 8px;border-radius:100px;background:#071424;color:#fff;font-size:11px;font-weight:800;vertical-align:2px">Manager only</span></sc-if></button></sc-for>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px"><h2 style="margin:0;font-size:16px;font-weight:800">Funnel · {{pr.pLabel}}</h2><span style="font-size:12px;color:#6B7390">% = step conversion</span></div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end;height:150px">
+<sc-for list="{{pr.funnel}}" as="f" hint-placeholder-count="5"><div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:{{f.h}};background:{{f.bg}};border-radius:8px 8px 4px 4px"></div></div></sc-for>
 </div>
-<p style="margin:10px 0 12px;font-size:13px;color:#4A5260">{{tabNote}}</p>
-</sc-if>
-<div style="flex:1 1 auto;min-height:160px;max-height:{{cardMax}};overflow:auto;background:#fff;border:1px solid #ECEBF1;border-radius:14px;padding:0 4px 2px;box-shadow:0 1px 2px rgba(7,20,36,.04)">
-<div>
-<table class="t" style="width:100%;min-width:1080px;font-size:15px;table-layout:fixed">
-<thead><tr><sc-for list="{{head}}" as="h" hint-placeholder-count="12"><th scope="col" style="{{h.st}}">{{h.label}}</th></sc-for></tr></thead>
-<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="13">
-<tr onClick="{{r.toggle}}" style="cursor:pointer"><th scope="row" style="{{r.st}}"><button type="button" aria-expanded="{{r.open}}" style="background:none;border:0;padding:0;font:inherit;font-size:16px;font-weight:800;color:#071424;cursor:pointer;display:flex;align-items:center;gap:10px"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:100px;background:{{r.caretBg}};color:{{r.caretFg}};font-size:11px">{{r.caret}}</span>{{r.label}}</button></th><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="10"><td style="{{r.st}}{{c.st}}"><span style="{{c.inner}}">{{c.v}}</span></td></sc-for></tr>
-<sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}"><sc-for list="{{r.board}}" as="p" hint-placeholder-count="4"><tr><th scope="row" style="background:#fff;font-weight:600;padding-left:44px;{{p.last}}"><span style="display:inline-block;width:24px;font-weight:900;color:{{p.rankCol}}">{{p.rank}}</span>{{p.name}}</th><sc-for list="{{p.cells}}" as="c" hint-placeholder-count="10"><td style="background:#fff;{{c.st}}{{p.last}}"><span style="{{c.inner}}">{{c.v}}</span></td></sc-for></tr></sc-for></sc-if>
-</sc-for></tbody>
-</table>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px">
+<sc-for list="{{pr.funnel}}" as="f" hint-placeholder-count="5"><div><b style="font-size:16px;font-weight:800">{{f.v}}</b> <span style="font-size:12px;font-weight:700;color:{{f.rc}}">{{f.rate}}</span><div style="font-size:12px;color:{{f.lc}};font-weight:600">{{f.l}}</div></div></sc-for>
 </div>
+<sc-if value="{{pr.hasLeak}}" hint-placeholder-val="{{ false }}"><p style="margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#A31F1F;font-size:13px;font-weight:600">{{pr.leakTxt}}</p></sc-if>
+</section>
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:16px;font-weight:800">Leaderboard · {{pr.pLabel}}</h2><span style="font-size:12px;color:#6B7390">by sats</span></div>
+<sc-if value="{{pr.noBoard}}" hint-placeholder-val="{{ false }}"><p style="margin:0;font-size:13px;color:#6B7390">No reps on the team yet.</p></sc-if>
+<sc-for list="{{pr.board}}" as="b" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px 76px;gap:10px;align-items:center;padding:8px;border-radius:10px;font-size:14px;background:{{b.bg}}"><span style="width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;background:{{b.rb}};color:{{b.rf}}">{{b.rank}}</span><b style="font-weight:{{b.fw}};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{b.name}}</b><span style="text-align:right;font-weight:800;color:#5400D4">{{b.sats}}</span><span style="text-align:right;color:#6B7390;font-size:12px">{{b.sub}}</span></div>
+</sc-for>
+</section>
 </div>
-
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:12px"><h2 style="margin:0;font-size:16px;font-weight:800">Bookings by month · {{pr.trendWho}}</h2><span style="font-size:12px;color:#6B7390">Dashed line = monthly target · click a month</span></div>
+<div style="position:relative;height:160px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;border-bottom:1px solid #E6E4EC">
+<div aria-hidden="true" style="display:{{pr.tgtShow}};position:absolute;left:0;right:0;bottom:{{pr.tgtLine}};border-top:2px dashed #B9B3CC;pointer-events:none"></div>
+<sc-for list="{{pr.trend}}" as="t" hint-placeholder-count="12"><button type="button" onClick="{{t.go}}" aria-pressed="{{t.on}}" aria-label="{{t.aria}}" disabled="{{t.dis}}" style="height:100%;display:flex;flex-direction:column;justify-content:flex-end;border:0;padding:0;background:transparent;cursor:pointer"><span style="display:block;height:{{t.h}};border-radius:6px 6px 2px 2px;background:{{t.bg}};outline:{{t.ol}};outline-offset:2px"></span></button></sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:6px"><sc-for list="{{pr.trend}}" as="t" hint-placeholder-count="12"><span style="text-align:center;font-size:12px;font-weight:{{t.fw}};color:{{t.lc}}">{{t.m}}</span></sc-for></div>
+<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#F7F5FC;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px"><b style="font-weight:800">{{pr.selTitle}}</b><sc-for list="{{pr.selStats}}" as="ss" hint-placeholder-count="5"><span><span style="color:#6B7390">{{ss.l}}</span> <b style="font-weight:800">{{ss.v}}</b></span></sc-for></div>
+</section>
+</div>
 </sc-if>
 <sc-if value="{{isSales}}" hint-placeholder-val="{{ false }}">
 <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:16px;flex:none">
@@ -1354,7 +1356,7 @@ const DEV_CATS = [['script', 'Scripts', '💬'], ['calls', 'Calls to watch', '�
     const actual = sAggS(sRowPids.filter((id) => id === 'mgr' || SEED[id]), pIdx.filter((i) => i <= cm));
     const m0 = S.months[pIdx[0]], m1 = S.months[pIdx[pIdx.length - 1]], range = pLabel + ' · ' + fmt(m0.from) + ' – ' + fmt(m1.to);
     const card = (label, ach, tg, f) => { const pace = tg * pf, ok = ach >= pace;
-      return { label, range, ach: f(ach), tgt: f(tg), pc: Math.round(q(ach, tg) * 100) + '%', pcCol: ach >= tg ? '#007A3D' : '#D10000', w: (ach >= tg ? q(tg, ach) * 100 : q(ach, tg) * 100).toFixed(1) + '%', exCol: ach > tg ? '#1FA34A' : ach === tg ? '#5400D4' : '#E5484D', barCol: ok ? '#5400D4' : '#9B7BEA', pace: Math.min(100, pf * 100).toFixed(1) + '%', paceTxt: 'Should be at ' + f(pace) + ' today', find: ach > tg ? '+' + f(ach - tg) + ' over target' : ach === tg ? 'Target hit' : f(tg - ach) + ' short', findCol: ach >= tg ? '#007A3D' : '#D10000' }; };
+      return { label, range, ach: f(ach), tgt: f(tg), pc: tg ? Math.round(q(ach, tg) * 100) + '%' : '—', pcCol: !tg ? '#8C8AA3' : ach >= tg ? '#007A3D' : '#D10000', w: (!tg ? 0 : ach >= tg ? q(tg, ach) * 100 : q(ach, tg) * 100).toFixed(1) + '%', exCol: !tg ? '#F1EEF7' : ach > tg ? '#1FA34A' : ach === tg ? '#5400D4' : '#E5484D', barCol: ok ? '#5400D4' : '#9B7BEA', pace: Math.min(100, pf * 100).toFixed(1) + '%', paceTxt: 'Should be at ' + f(pace) + ' today', find: !tg ? 'No target set' : ach > tg ? '+' + f(ach - tg) + ' over target' : ach === tg ? 'Target hit' : f(tg - ach) + ' short', findCol: !tg ? '#6B7390' : ach >= tg ? '#007A3D' : '#D10000' }; };
     const nn = (v) => Math.round(v).toLocaleString('en-GB');
     const cmM = S.months[cm], wkN = Math.floor(Math.round((pd(TODAY) - pd(cmM.from)) / 864e5) / 7) + 1, wkT = Math.round((Math.round((pd(cmM.to) - pd(cmM.from)) / 864e5) + 1) / 7), dealWk = wkN >= wkT;
     const sl = { who: (sSolo ? 'You · ' : 'Team · ') + pLabel.toLowerCase().replace(/^./, (c) => c.toUpperCase()), wk: dealWk ? 'DEAL WEEK · ' + wkN + ' of ' + wkT : 'Week ' + wkN + ' of ' + wkT, wkBg: dealWk ? '#9B00FF' : '#EFE8FD', wkCol: dealWk ? '#fff' : '#5400D4', wkLs: dealWk ? '.04em' : '0', cardMax: S.role === 'rep' ? 'calc(100vh - 470px)' : 'calc(100vh - 410px)',
@@ -1362,6 +1364,45 @@ const DEV_CATS = [['script', 'Scripts', '💬'], ['calls', 'Calls to watch', '�
     const pA = (S.role === 'rep' && (S.repTab || 'me') === 'me') ? this.agg(S.asRep, pIdx) : this.aggMany(Object.keys(S.reps).filter((id) => !S.reps[id].pm).filter((id) => SEED[id]), pIdx);
     const tE = Math.round(repDays * X.epd), tC = Math.round(repDays * X.cpd), tP = Math.round(tC * X.cc / 100 * X.cp / 100), tB = Math.round(tP * X.pb / 100);
     const pl = { ...sl, cards: [card('Enrichments', pA.e, tE, nn), card('Calls', pA.c, tC, nn), card('Pitches', pA.p, tP, nn), card('Bookings', pA.b, tB, nn)] };
+    const pr = (() => {
+      const isRepP = S.role === 'rep', meOnly = isRepP && (S.repTab || 'me') === 'me', pids = meOnly ? [S.asRep] : ids;
+      const aggP = (idx) => (meOnly ? this.agg(S.asRep, idx) : this.aggMany(ids, idx));
+      const daysFor = (idx, ps) => idx.reduce((x, i) => x + ps.reduce((y, id) => { const r = S.reps[id]; return y + (r && sEmp(r, i) ? wdays(S.months[i].from, S.months[i].to) : 0); }, 0), 0);
+      const tgtFor = (idx, ps) => { const c = daysFor(idx, ps) * X.cpd, cn = c * X.cc / 100, p = cn * X.cp / 100, b = p * X.pb / 100; return { c: Math.round(c), cn: Math.round(cn), p: Math.round(p), b: Math.round(b), s: Math.round(b * X.bs / 100) }; };
+      const A = aggP(pIdx.filter((i) => i <= cm)), T = tgtFor(pIdx, pids), PF = pf, nn2 = (v) => Math.round(v).toLocaleString('en-GB');
+      const left = Math.max(0, wdIn(pIdx, false) - wdIn(pIdx, true)), perDay = Math.max(1, left);
+      const KS = [['Calls', 'c'], ['Connects', 'cn'], ['Pitches', 'p'], ['Bookings', 'b']];
+      const kpis = KS.map(([label, k]) => { const v = A[k] || 0, t = T[k], need = t * PF, gap = need - v, pc = t ? v / t : 0;
+        const col = !t ? '#6B7390' : v >= t || gap <= t * 0.03 ? '#0E8A4F' : gap <= t * 0.12 ? '#B26B00' : '#D12C2C';
+        const note = !t ? 'No target set' : v >= t ? 'Target hit' : gap <= t * 0.03 ? 'On pace' : nn2(gap) + ' behind pace';
+        return { label, k, val: nn2(v), tgt: nn2(t), pct: t ? Math.round(pc * 100) + '%' : '—', w: Math.min(100, pc * 100).toFixed(1) + '%', pace: Math.min(99.4, PF * 100).toFixed(1) + '%', col, note, rem: Math.max(0, t - v) }; });
+      const needs = kpis.filter((k) => k.rem > 0).slice(0, 3).map((k) => nn2(Math.ceil(k.rem / perDay)) + ' ' + k.label.toLowerCase() + '/day');
+      const allT = kpis.every((k) => !T[k.k]);
+      const pWord = S.view === 'y' ? 'the year' : pLabel; const daysTxt = left === 0 ? pLabel + ' is complete' : left + ' working day' + (left === 1 ? '' : 's') + ' left in ' + pWord;
+      const needLead = allT ? 'No targets set yet. Add them in Setup → Targets.' : needs.length ? (left ? 'To hit target you need' : 'Finished short by') : 'Every target hit. Nice work.';
+      const FS = [['Calls', A.c || 0], ['Connects', A.cn || 0], ['Pitches', A.p || 0], ['Bookings', A.b || 0], ['Sats', A.s || 0]], bench = [1, X.cc / 100, X.cp / 100, X.pb / 100, X.bs / 100];
+      const rate = FS.map(([, v], i) => (i && FS[i - 1][1] ? v / FS[i - 1][1] : null));
+      let leakI = -1, worst = 0.75; rate.forEach((r0, i) => { if (i && r0 !== null && bench[i] && FS[i - 1][1] >= 5 && r0 / bench[i] < worst) { worst = r0 / bench[i]; leakI = i; } });
+      const fMax = Math.max(1, FS[0][1]), FC = ['#D9CCFB', '#BBA4F7', '#9670F0', '#7440E4', '#5400D4'];
+      const funnel = FS.map(([l, v], i) => ({ l, v: nn2(v), rate: rate[i] === null ? '' : Math.round(rate[i] * 100) + '%', h: Math.max(3, Math.sqrt(v / fMax) * 100).toFixed(0) + '%', bg: i === leakI ? '#E5484D' : FC[i], rc: i === leakI ? '#D12C2C' : '#6B7390', lc: i === leakI ? '#D12C2C' : '#4A5260' }));
+      const leakTxt = leakI > 0 ? FS[leakI - 1][0] + ' → ' + FS[leakI][0].toLowerCase() + ' is ' + Math.round(rate[leakI] * 100) + '% against a target of ' + Math.round(bench[leakI] * 100) + '%. That\'s the biggest lever.' : '';
+      const lbRows = (idx) => PEOPLE.filter((p) => idx.some((i) => sEmp(S.reps[p.id], i))).map((p) => ({ p, a: this.agg(p.id, idx) })).sort((x, y) => y.a.s - x.a.s || y.a.b - x.a.b);
+      const rankOf = (R, id) => { const m = R.find((x) => x.p.id === id); if (!m || !R.some((x) => x.a.s || x.a.b)) return 0; return 1 + R.filter((x) => x.a.s > m.a.s || (x.a.s === m.a.s && x.a.b > m.a.b)).length; };
+      const LB = lbRows(pIdx.filter((i) => i <= cm)), medals = ['#F5C451', '#DCE0E8', '#E7AE7D'];
+      const board = LB.map((x, k) => { const you = isRepP && x.p.id === S.asRep; return { rank: k + 1, name: you ? x.p.name + ' (you)' : x.p.name, sats: x.a.s + ' sat' + (x.a.s === 1 ? '' : 's'), sub: x.a.b + ' booked', bg: you ? '#EFE8FD' : 'transparent', fw: you ? 800 : 600, rb: medals[k] || '#F3F2F8', rf: k < 3 ? '#3A2A00' : '#6B7390' }; });
+      const myRank = isRepP ? rankOf(LB, S.asRep) : 0;
+      const selM = S.prSel != null && S.prSel <= cm ? S.prSel : cm, MS = [...Array(12).keys()];
+      const mv = MS.map((i) => (i <= cm ? aggP([i]) : null)), mt = MS.map((i) => tgtFor([i], pids).b);
+      const tMax = Math.max(1, ...mv.map((a, i) => Math.max(a ? a.b : 0, mt[i])));
+      const tAvg = mt.filter((x) => x).length ? mt.reduce((x, y) => x + y, 0) / mt.filter((x) => x).length : 0;
+      const trend = MS.map((i) => { const a = mv[i], on = i === selM, v = a ? a.b : 0, hit = a && mt[i] && v >= mt[i], fut = !a;
+        return { m: MN[i].slice(0, 3), v: fut ? '' : String(v), h: fut ? '0%' : Math.max(2, v / (tMax * 1.15) * 100).toFixed(1) + '%', bg: i === cm ? '#5400D4' : hit ? '#9670F0' : '#D9CCFB', ol: on ? '2px solid #071424' : 'none', on: on ? 'true' : 'false', aria: MN[i] + ': ' + (fut ? 'not started' : v + ' bookings'), fw: on ? 800 : 600, lc: fut ? '#C9C6D4' : on ? '#071424' : '#6B7390', dis: fut, go: () => { if (!fut) this.setState({ prSel: i }); } }; });
+      const sa = mv[selM] || {}, sR = lbRows([selM]), sRank = isRepP && meOnly ? rankOf(sR, S.asRep) : 0;
+      const selStats = [['Calls', sa.c], ['Connects', sa.cn], ['Pitches', sa.p], ['Bookings', sa.b], ['Sats', sa.s]].map(([l, v]) => ({ l, v: nn2(v || 0) })).concat(sRank ? [{ l: 'Rank', v: '#' + sRank + ' of ' + sR.length }] : []);
+      const scopes = isRepP ? [['me', 'Mine'], ['team', 'Team']].map(([k, l]) => { const on = (S.repTab || 'me') === k; return { l, on: on ? 'true' : 'false', go: () => this.setState({ repTab: k }), st: 'height:36px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;' + (on ? 'background:#5400D4;color:#fff' : 'background:transparent;color:#071424') }; }) : [];
+      return { title: meOnly ? 'My prospecting' : 'Team prospecting', isRepP, scopes, showRank: meOnly && myRank > 0, rankTxt: '#' + myRank + ' of ' + LB.length + ' in team', rankBg: myRank === 1 ? '#FFF4D6' : '#EFE8FD', rankFg: myRank === 1 ? '#8A5A00' : '#5400D4',
+        daysTxt, needLead, needs: allT ? [] : needs, kpis, funnel, hasLeak: leakI > 0, leakTxt, pLabel, board, noBoard: !board.length, trend, tgtLine: tAvg ? (tAvg / (tMax * 1.15) * 100).toFixed(1) + '%' : '0%', tgtShow: tAvg ? 'block' : 'none', trendWho: meOnly ? 'you' : 'team', selTitle: MN[selM] + ' ' + S.months[selM].to.slice(0, 4), selStats };
+    })();
     const perfV = (() => {
       const PV = S.perfP || 'm', qs = Math.floor(cm / 3) * 3, PIX = { m: [cm], q: [qs, qs + 1, qs + 2], h: cm < 6 ? [0, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11], y: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }, pI = PIX[PV], upto = pI.filter((i) => i <= cm);
       const isRepV = S.role === 'rep', teamIds = Object.keys(S.reps).filter((id) => id !== 'mgr' || (S.reps[id].stints || []).length).filter((id) => !S.reps[id].pm || (S.reps[id].stints || []).length);
@@ -1611,7 +1652,7 @@ const DEV_CATS = [['script', 'Scripts', '💬'], ['calls', 'Calls to watch', '�
       viewOpts: [{ id: 'mgr', name: 'My view (manager)', sel: S.role !== 'rep' }, ...PEOPLE.map((p) => ({ id: p.id, name: p.name, sel: S.role === 'rep' && S.asRep === p.id }))],
       pickView: (e) => { const v = e.target.value; if (v === 'mgr') this.setState({ role: 'mgr' }); else this.setState({ role: 'rep', asRep: v, page: S.page === 'setup' ? 'dash' : S.page }); },
       backToMe: () => this.setState({ role: 'mgr' }), viewName: (S.reps[S.asRep] || PEOPLE.find((p) => p.id === S.asRep) || {}).name || 'Rep',
-      showUpd: !!sel && !!od.upd && (page === 'opp' || page === 'pipe'), pipe, pf: perfV, salesTitle: sSolo ? 'My sales metrics' : 'Team sales metrics', salesTabs, isPerf: page === 'perf', goPerf: () => this.setState({ page: 'perf' }), perfCur: page === 'perf' ? 'page' : 'false', perfSt: navSt(page === 'perf'), perfLabel: S.role === 'rep' ? 'My performance' : 'Team performance', isPipe: page === 'pipe', goPipe: () => this.setState({ page: 'pipe' }), pipeCur: page === 'pipe' ? 'page' : 'false', pipeSt: navSt(page === 'pipe'), contentPad: page === 'opp' && sel && !S.adding ? '20px 32px 32px' : '20px max(32px, calc((100% - 1360px) / 2)) 32px', op, od, isOpp: page === 'opp', goOpp: () => this.setState({ page: 'opp', oppM: null, oppSel: null, adding: false }), oppCur: page === 'opp' ? 'page' : 'false', oppSt: navSt(page === 'opp'), crumbs: (() => { const root = page === 'perf' ? 'Overview' : page === 'dev' ? 'Training' : page === 'tlog' ? 'Prospecting' : page === 'sales' || page === 'opp' || page === 'pipe' ? 'Sales' : page === 'setup' ? 'Setup' : 'Prospecting', leaf = page === 'perf' ? (S.role === 'rep' ? 'My performance' : 'Team performance') : page === 'dash' || page === 'sales' ? 'Performance' : page === 'log' ? 'Log my numbers' : page === 'opp' ? 'Opportunities' : page === 'pipe' ? 'Pipeline' : page === 'tlog' ? 'Team numbers' : page === 'dev' ? (dev.title || 'Library') : 'Setup'; const L = [{ label: root }, { label: leaf, go: page === 'opp' && oM >= 0 ? () => this.setState({ oppM: null, oppSel: null }) : null }]; if (page === 'opp' && S.adding) { L[1].go = () => this.setState({ adding: false, nd: null, oppM: null }); L.push({ label: 'New opportunity' }); } else if (page === 'opp' && oM >= 0) L.push({ label: MN[oM], go: sel ? () => this.setState({ oppSel: null }) : null }); if (page === 'opp' && sel && !S.adding) L.push({ label: sel.name }); return L.map((c, k) => { const last = k === L.length - 1, link = !!c.go; return { label: c.label, sep: k > 0, link, plain: !link, go: c.go || (() => {}), col: last ? '#071424' : '#8C8AA3', fw: last ? 700 : 400 }; }); })(), sl, pl, isSales: page === 'sales', goSales: () => this.setState({ page: 'sales' }), salesCur: page === 'sales' ? 'page' : 'false', salesSt: navSt(page === 'sales'), showMgrTabs: false, convOn: conv, toggleConv: () => this.setState({ convOn: !conv }), convTrack: conv ? '#5400D4' : '#D5D3DC', convKnob: conv ? '16px' : '2px', convWord: conv ? 'on' : 'off', cardMax: S.role === 'rep' ? 'calc(100vh - 470px)' : 'calc(100vh - 380px)', tyr, tt, rp, ed, suNav, xp, suExp: suTab === 'exp', suSexp: suTab === 'exp', sx, suYear: suTab === 'year', suReps: suTab === 'reps', su, isSetup: page === 'setup', goSetup: () => this.setState({ page: 'setup', ySel: null, tYear: null, xYear: null }), setupCur: page === 'setup' ? 'page' : 'false', setupSt: navSt(page === 'setup'), myHead, myRows, myTabs, myNote, isRep: S.role === 'rep', isMgr: S.role === 'mgr', dashTitle: S.role === 'rep' ? 'My prospecting' : 'Team prospecting metrics', dashSub: S.role === 'rep' ? '' : 'Click a period to open its leaderboard, ranked by sats.', head, rows, views, tabs, roles, tabNote, lg, isDash: page === 'dash', isLog: page === 'log',
+      showUpd: !!sel && !!od.upd && (page === 'opp' || page === 'pipe'), pipe, pf: perfV, pr, salesTitle: sSolo ? 'My sales metrics' : 'Team sales metrics', salesTabs, isPerf: page === 'perf', goPerf: () => this.setState({ page: 'perf' }), perfCur: page === 'perf' ? 'page' : 'false', perfSt: navSt(page === 'perf'), perfLabel: S.role === 'rep' ? 'My performance' : 'Team performance', isPipe: page === 'pipe', goPipe: () => this.setState({ page: 'pipe' }), pipeCur: page === 'pipe' ? 'page' : 'false', pipeSt: navSt(page === 'pipe'), contentPad: page === 'opp' && sel && !S.adding ? '20px 32px 32px' : '20px max(32px, calc((100% - 1360px) / 2)) 32px', op, od, isOpp: page === 'opp', goOpp: () => this.setState({ page: 'opp', oppM: null, oppSel: null, adding: false }), oppCur: page === 'opp' ? 'page' : 'false', oppSt: navSt(page === 'opp'), crumbs: (() => { const root = page === 'perf' ? 'Overview' : page === 'dev' ? 'Training' : page === 'tlog' ? 'Prospecting' : page === 'sales' || page === 'opp' || page === 'pipe' ? 'Sales' : page === 'setup' ? 'Setup' : 'Prospecting', leaf = page === 'perf' ? (S.role === 'rep' ? 'My performance' : 'Team performance') : page === 'dash' || page === 'sales' ? 'Performance' : page === 'log' ? 'Log my numbers' : page === 'opp' ? 'Opportunities' : page === 'pipe' ? 'Pipeline' : page === 'tlog' ? 'Team numbers' : page === 'dev' ? (dev.title || 'Library') : 'Setup'; const L = [{ label: root }, { label: leaf, go: page === 'opp' && oM >= 0 ? () => this.setState({ oppM: null, oppSel: null }) : null }]; if (page === 'opp' && S.adding) { L[1].go = () => this.setState({ adding: false, nd: null, oppM: null }); L.push({ label: 'New opportunity' }); } else if (page === 'opp' && oM >= 0) L.push({ label: MN[oM], go: sel ? () => this.setState({ oppSel: null }) : null }); if (page === 'opp' && sel && !S.adding) L.push({ label: sel.name }); return L.map((c, k) => { const last = k === L.length - 1, link = !!c.go; return { label: c.label, sep: k > 0, link, plain: !link, go: c.go || (() => {}), col: last ? '#071424' : '#8C8AA3', fw: last ? 700 : 400 }; }); })(), sl, pl, isSales: page === 'sales', goSales: () => this.setState({ page: 'sales' }), salesCur: page === 'sales' ? 'page' : 'false', salesSt: navSt(page === 'sales'), showMgrTabs: false, convOn: conv, toggleConv: () => this.setState({ convOn: !conv }), convTrack: conv ? '#5400D4' : '#D5D3DC', convKnob: conv ? '16px' : '2px', convWord: conv ? 'on' : 'off', cardMax: S.role === 'rep' ? 'calc(100vh - 470px)' : 'calc(100vh - 380px)', tyr, tt, rp, ed, suNav, xp, suExp: suTab === 'exp', suSexp: suTab === 'exp', sx, suYear: suTab === 'year', suReps: suTab === 'reps', su, isSetup: page === 'setup', goSetup: () => this.setState({ page: 'setup', ySel: null, tYear: null, xYear: null }), setupCur: page === 'setup' ? 'page' : 'false', setupSt: navSt(page === 'setup'), myHead, myRows, myTabs, myNote, isRep: S.role === 'rep', isMgr: S.role === 'mgr', dashTitle: S.role === 'rep' ? 'My prospecting' : 'Team prospecting metrics', dashSub: S.role === 'rep' ? '' : 'Click a period to open its leaderboard, ranked by sats.', head, rows, views, tabs, roles, tabNote, lg, isDash: page === 'dash', isLog: page === 'log',
       goDash: () => this.setState({ page: 'dash' }), goLog: () => this.setState({ page: 'log' }), dashCur: page === 'dash' ? 'page' : 'false', logCur: page === 'log' ? 'page' : 'false', dashSt: navSt(page === 'dash'), logSt: navSt(page === 'log'),
       crumb: page === 'dash' ? 'Performance' : page === 'log' ? 'Log my numbers' : page === 'sales' ? 'Performance' : 'Setup', crumbRoot: page === 'sales' ? 'Sales' : page === 'setup' ? 'Setup' : 'Prospecting', roleLabel: S.role === 'mgr' ? 'Sales manager' : 'Rep view', meName: 'Team manager', meIni: 'TM', asRep: S.asRep, pickRep: (e) => this.setState({ asRep: e.target.value, edits: this.state.edits }), repOpts: PEOPLE.map((p) => ({ id: p.id, name: p.name })),
       todayLabel: fmt(TODAY, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + MN[cm] + ' · Week ' + this.weekOf(TODAY) };

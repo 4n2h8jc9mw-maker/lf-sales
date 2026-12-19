@@ -59,56 +59,58 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 #5400D4}
 </header>
 <div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:{{contentPad}};width:100%;box-sizing:border-box">
 <sc-if value="{{isDash}}" hint-placeholder-val="{{ true }}">
-
-<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:18px">
-<div style="flex:1 1 420px">
-<h1 style="margin:0;font-weight:800;font-size:26px;line-height:1.2;line-height:44px;min-height:44px">{{dashTitle}}</h1>
-<p style="margin:4px 0 0;font-size:14px;color:#4A5260">{{dashSub}}</p>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px">
+<h1 style="margin:0;font-weight:800;font-size:26px;line-height:44px;min-height:44px">{{pr.title}}</h1>
+<sc-if value="{{pr.showRank}}" hint-placeholder-val="{{ false }}"><span title="Ranked by sats this period" style="padding:5px 12px;border-radius:99px;font-size:13px;font-weight:800;background:{{pr.rankBg}};color:{{pr.rankFg}}">{{pr.rankTxt}}</span></sc-if>
+<div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
+<sc-if value="{{pr.isRepP}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Whose numbers" style="display:flex;gap:2px;padding:3px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;height:44px;box-sizing:border-box"><sc-for list="{{pr.scopes}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.go}}" aria-pressed="{{s.on}}" style="{{s.st}}">{{s.l}}</button></sc-for></div></sc-if>
+<div role="group" aria-label="Period" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px"><sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{v.go}}" aria-pressed="{{v.on}}" style="{{v.style}}">{{v.label}}</button></sc-for></div>
 </div>
-<div role="group" aria-label="Rows to show" style="display:flex;box-sizing:border-box;height:44px;background:#fff;border:1px solid #ECEBF1;border-radius:10px;padding:3px;gap:2px">
-<sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" onClick="{{v.go}}" aria-pressed="{{v.on}}" style="{{v.style}}">{{v.label}}</button></sc-for>
 </div>
-<button type="button" role="switch" aria-checked="{{convOn}}" onClick="{{toggleConv}}" style="display:inline-flex;align-items:center;gap:10px;height:44px;box-sizing:border-box;padding:0 17px;border:1px solid #ECEBF1;border-radius:10px;background:#fff;color:#071424;font-size:13px;font-weight:700;cursor:pointer;outline:none;font-family:inherit"><span style="position:relative;width:34px;height:20px;border-radius:100px;background:{{convTrack}};flex:none"><span style="position:absolute;top:2px;left:{{convKnob}};width:16px;height:16px;border-radius:100px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Conversions {{convWord}}</button>
-
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;background:#EFE8FD;border:1px solid #DCCDFB;border-radius:14px;padding:14px 18px;color:#2A0070">
+<span style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5400D4" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{pr.daysTxt}}</span>
+<span style="font-size:14px">{{pr.needLead}} <sc-for list="{{pr.needs}}" as="nd" hint-placeholder-count="3"><b style="font-weight:800;margin-right:10px">{{nd}}</b></sc-for></span>
 </div>
-
-<sc-if value="{{isRep}}" hint-placeholder-val="{{ false }}">
-<div role="tablist" aria-label="Whose KPIs" style="display:flex;gap:8px;border-bottom:1px solid #ECEBF1;margin-bottom:12px">
-<sc-for list="{{myTabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" onClick="{{t.go}}" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}</button></sc-for>
-</div>
-<p style="margin:0 0 12px;font-size:13px;color:#4A5260">{{myNote}}</p>
-</sc-if>
-<div style="display:flex;align-items:center;gap:10px;margin:0 0 10px;flex:none"><span style="font-size:13px;font-weight:700;color:#4A5260">{{pl.who}}</span><span style="display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:100px;font-size:12px;font-weight:800;letter-spacing:{{pl.wkLs}};background:{{pl.wkBg}};color:{{pl.wkCol}}">{{pl.wk}}</span></div>
-<div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;flex:none">
-<sc-for list="{{pl.cards}}" as="g" hint-placeholder-count="3">
-<div style="flex:1 1 200px;min-width:0;background:#fff;border:1px solid #ECEBF1;border-radius:14px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:14px 16px">
-<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:700;color:#4A5260">{{g.label}}</span></div>
-<div style="display:flex;align-items:baseline;gap:8px;margin:6px 0 10px"><b style="font-size:24px;font-weight:800">{{g.ach}}</b><span style="font-size:13px;color:#8C8AA3">of {{g.tgt}}</span><b style="margin-left:auto;font-size:18px;font-weight:800;color:{{g.pcCol}}">{{g.pc}}</b></div>
-<div style="position:relative;height:12px;border-radius:100px;overflow:hidden;background:#F1EEF7"><div style="position:absolute;left:0;top:0;bottom:0;width:{{g.w}};background:#5400D4"></div><div style="position:absolute;top:0;bottom:0;right:0;left:{{g.w}};background:{{g.exCol}};border-left:2px solid #fff"></div></div>
-<div style="display:flex;justify-content:flex-end;margin-top:8px;font-size:12px"><b style="color:{{g.findCol}}">{{g.find}}</b></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+<sc-for list="{{pr.kpis}}" as="k" hint-placeholder-count="4">
+<div style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:16px 18px">
+<div style="font-size:13px;font-weight:700;color:#4A5260">{{k.label}}</div>
+<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px"><b style="font-size:28px;font-weight:800">{{k.val}}</b><span style="font-size:13px;color:#6B7390">/ {{k.tgt}}</span><b style="margin-left:auto;font-size:15px;color:{{k.col}}">{{k.pct}}</b></div>
+<div style="position:relative;height:10px;border-radius:99px;background:#EFEEF4;margin:12px 0 8px"><div style="position:absolute;left:0;top:0;bottom:0;border-radius:99px;width:{{k.w}};background:{{k.col}}"></div><div title="Where you should be today" style="position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:#071424;left:{{k.pace}}"></div></div>
+<div style="font-size:12px;font-weight:700;color:{{k.col}}">{{k.note}}</div>
 </div>
 </sc-for>
 </div>
-
-
-<sc-if value="{{showMgrTabs}}" hint-placeholder-val="{{ false }}">
-<div role="tablist" aria-label="Table view" style="display:flex;gap:8px;border-bottom:1px solid #ECEBF1;margin-bottom:4px">
-<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" onClick="{{t.go}}" aria-selected="{{t.on}}" style="{{t.style}}">{{t.label}}<sc-if value="{{t.mgr}}" hint-placeholder-val="{{ false }}"><span style="margin-left:8px;padding:2px 8px;border-radius:100px;background:#071424;color:#fff;font-size:11px;font-weight:800;vertical-align:2px">Manager only</span></sc-if></button></sc-for>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px"><h2 style="margin:0;font-size:16px;font-weight:800">Funnel · {{pr.pLabel}}</h2><span style="font-size:12px;color:#6B7390">% = step conversion</span></div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end;height:150px">
+<sc-for list="{{pr.funnel}}" as="f" hint-placeholder-count="5"><div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="height:{{f.h}};background:{{f.bg}};border-radius:8px 8px 4px 4px"></div></div></sc-for>
 </div>
-<p style="margin:10px 0 12px;font-size:13px;color:#4A5260">{{tabNote}}</p>
-</sc-if>
-<div style="flex:1 1 auto;min-height:160px;max-height:{{cardMax}};overflow:auto;background:#fff;border:1px solid #ECEBF1;border-radius:14px;padding:0 4px 2px;box-shadow:0 1px 2px rgba(7,20,36,.04)">
-<div>
-<table class="t" style="width:100%;min-width:1080px;font-size:15px;table-layout:fixed">
-<thead><tr><sc-for list="{{head}}" as="h" hint-placeholder-count="12"><th scope="col" style="{{h.st}}">{{h.label}}</th></sc-for></tr></thead>
-<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="13">
-<tr onClick="{{r.toggle}}" style="cursor:pointer"><th scope="row" style="{{r.st}}"><button type="button" aria-expanded="{{r.open}}" style="background:none;border:0;padding:0;font:inherit;font-size:16px;font-weight:800;color:#071424;cursor:pointer;display:flex;align-items:center;gap:10px"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:100px;background:{{r.caretBg}};color:{{r.caretFg}};font-size:11px">{{r.caret}}</span>{{r.label}}</button></th><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="10"><td style="{{r.st}}{{c.st}}"><span style="{{c.inner}}">{{c.v}}</span></td></sc-for></tr>
-<sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}"><sc-for list="{{r.board}}" as="p" hint-placeholder-count="4"><tr><th scope="row" style="background:#fff;font-weight:600;padding-left:44px;{{p.last}}"><span style="display:inline-block;width:24px;font-weight:900;color:{{p.rankCol}}">{{p.rank}}</span>{{p.name}}</th><sc-for list="{{p.cells}}" as="c" hint-placeholder-count="10"><td style="background:#fff;{{c.st}}{{p.last}}"><span style="{{c.inner}}">{{c.v}}</span></td></sc-for></tr></sc-for></sc-if>
-</sc-for></tbody>
-</table>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px">
+<sc-for list="{{pr.funnel}}" as="f" hint-placeholder-count="5"><div><b style="font-size:16px;font-weight:800">{{f.v}}</b> <span style="font-size:12px;font-weight:700;color:{{f.rc}}">{{f.rate}}</span><div style="font-size:12px;color:{{f.lc}};font-weight:600">{{f.l}}</div></div></sc-for>
 </div>
+<sc-if value="{{pr.hasLeak}}" hint-placeholder-val="{{ false }}"><p style="margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#FDECEC;color:#A31F1F;font-size:13px;font-weight:600">{{pr.leakTxt}}</p></sc-if>
+</section>
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><h2 style="margin:0;font-size:16px;font-weight:800">Leaderboard · {{pr.pLabel}}</h2><span style="font-size:12px;color:#6B7390">by sats</span></div>
+<sc-if value="{{pr.noBoard}}" hint-placeholder-val="{{ false }}"><p style="margin:0;font-size:13px;color:#6B7390">No reps on the team yet.</p></sc-if>
+<sc-for list="{{pr.board}}" as="b" hint-placeholder-count="5">
+<div style="display:grid;grid-template-columns:28px minmax(0,1fr) 70px 76px;gap:10px;align-items:center;padding:8px;border-radius:10px;font-size:14px;background:{{b.bg}}"><span style="width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;background:{{b.rb}};color:{{b.rf}}">{{b.rank}}</span><b style="font-weight:{{b.fw}};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{b.name}}</b><span style="text-align:right;font-weight:800;color:#5400D4">{{b.sats}}</span><span style="text-align:right;color:#6B7390;font-size:12px">{{b.sub}}</span></div>
+</sc-for>
+</section>
 </div>
-
+<section style="background:#fff;border:1px solid #ECEBF1;border-radius:16px;box-shadow:0 1px 2px rgba(7,20,36,.04);padding:18px">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:12px"><h2 style="margin:0;font-size:16px;font-weight:800">Bookings by month · {{pr.trendWho}}</h2><span style="font-size:12px;color:#6B7390">Dashed line = monthly target · click a month</span></div>
+<div style="position:relative;height:160px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;border-bottom:1px solid #E6E4EC">
+<div aria-hidden="true" style="display:{{pr.tgtShow}};position:absolute;left:0;right:0;bottom:{{pr.tgtLine}};border-top:2px dashed #B9B3CC;pointer-events:none"></div>
+<sc-for list="{{pr.trend}}" as="t" hint-placeholder-count="12"><button type="button" onClick="{{t.go}}" aria-pressed="{{t.on}}" aria-label="{{t.aria}}" disabled="{{t.dis}}" style="height:100%;display:flex;flex-direction:column;justify-content:flex-end;border:0;padding:0;background:transparent;cursor:pointer"><span style="display:block;height:{{t.h}};border-radius:6px 6px 2px 2px;background:{{t.bg}};outline:{{t.ol}};outline-offset:2px"></span></button></sc-for>
+</div>
+<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:6px"><sc-for list="{{pr.trend}}" as="t" hint-placeholder-count="12"><span style="text-align:center;font-size:12px;font-weight:{{t.fw}};color:{{t.lc}}">{{t.m}}</span></sc-for></div>
+<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#F7F5FC;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px"><b style="font-weight:800">{{pr.selTitle}}</b><sc-for list="{{pr.selStats}}" as="ss" hint-placeholder-count="5"><span><span style="color:#6B7390">{{ss.l}}</span> <b style="font-weight:800">{{ss.v}}</b></span></sc-for></div>
+</section>
+</div>
 </sc-if>
 <sc-if value="{{isSales}}" hint-placeholder-val="{{ false }}">
 <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-bottom:16px;flex:none">
