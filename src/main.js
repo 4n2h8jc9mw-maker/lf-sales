@@ -70,6 +70,7 @@ if (!URL || !KEY) {
     if (linkType === 'invite' || linkType === 'recovery') await setPassword(session);
     screen('<p>Loading your team…</p>');
     const email = (session.user.email || '').toLowerCase();
+    window.__signedAs = email;
     const { data: me, error } = await supabase.from('members').select('*').eq('email', email).maybeSingle();
     if (error || !me) {
       screen('<h1>No access yet</h1><p><b>' + esc(email) + '</b> isn\'t on a team. Ask your manager to add this email in <b>Setup → Reps</b>, then sign in again.</p><button id="so">Sign out</button>' + (error ? '<p class="msg err">' + esc(error.message) + '</p>' : ''));
@@ -115,5 +116,18 @@ if (!URL || !KEY) {
     const err = new URLSearchParams(window.location.hash.slice(1)).get('error_description');
     if (data.session) start(data.session); else showLogin(err);
   });
-  supabase.auth.onAuthStateChange((ev, session) => { if (session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION' || ev === 'PASSWORD_RECOVERY')) start(session); });
+  supabase.auth.onAuthStateChange((ev, session) => {
+    // Another tab signed in as someone else (or signed out): this tab would save as the wrong person, so stop it.
+    const now = session && session.user ? (session.user.email || '').toLowerCase() : '';
+    if (started && window.__signedAs && now !== window.__signedAs) {
+      if (document.getElementById('acct-switch')) return;
+      const d = document.createElement('div'); d.id = 'acct-switch';
+      d.setAttribute('role', 'alertdialog');
+      d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,20,36,.72);display:grid;place-items:center;font-family:inherit';
+      d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:20px">Signed in somewhere else</h2><p style="margin:0 0 16px;color:#4A5260;font-size:14px;line-height:1.5">' + (now ? 'Another tab in this browser signed in as <b>' + esc(now) + '</b>.' : 'This browser was signed out.') + ' This tab was ' + esc(window.__signedAs) + ', so it has stopped saving. Use a private window to be signed in as two people at once.</p><button id="acct-reload" style="height:42px;padding:0 18px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-weight:700;cursor:pointer">Reload</button></div>';
+      document.body.appendChild(d); document.getElementById('acct-reload').onclick = () => window.location.reload();
+      return;
+    }
+    if (session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION' || ev === 'PASSWORD_RECOVERY')) start(session);
+  });
 }
