@@ -197,3 +197,6 @@ begin
             t, 'mgr', 'manager', 'Team manager');
   end if;
 end $$;
+
+-- invite-rep edge function reads/writes members with the service key
+grant select, insert, update, delete on public.members to service_role;
