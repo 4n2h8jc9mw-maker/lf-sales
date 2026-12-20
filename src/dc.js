@@ -107,7 +107,7 @@ export function mount(templateHtml, comp, el) {
   }
   class App extends PComponent {
     componentDidMount() { comp.onChange(() => this.forceUpdate()); }
-    render() { let vals; try { vals = comp.renderVals(); } catch (err) { console.error(err); return h('pre', { style: 'padding:24px;color:#D10000;white-space:pre-wrap' }, 'Something went wrong: ' + err.message); } return h('div', { style: 'display:contents' }, ...toVNodes([tree], [vals], [])); }
+    render() { let vals; try { vals = comp.renderVals(); } catch (err) { console.error(err); return h('pre', { style: 'padding:24px;color:var(--danger);white-space:pre-wrap' }, 'Something went wrong: ' + err.message); } return h('div', { style: 'display:contents' }, ...toVNodes([tree], [vals], [])); }
   }
   render(h(App), el);
 }

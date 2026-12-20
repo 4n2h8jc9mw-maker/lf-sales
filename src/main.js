@@ -123,8 +123,8 @@ if (!URL || !KEY) {
       if (document.getElementById('acct-switch')) return;
       const d = document.createElement('div'); d.id = 'acct-switch';
       d.setAttribute('role', 'alertdialog');
-      d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(7,20,36,.72);display:grid;place-items:center;font-family:inherit';
-      d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.3)"><h2 style="margin:0 0 8px;font-size:20px">Signed in somewhere else</h2><p style="margin:0 0 16px;color:#4A5260;font-size:14px;line-height:1.5">' + (now ? 'Another tab in this browser signed in as <b>' + esc(now) + '</b>.' : 'This browser was signed out.') + ' This tab was ' + esc(window.__signedAs) + ', so it has stopped saving. Use a private window to be signed in as two people at once.</p><button id="acct-reload" style="height:42px;padding:0 18px;border:0;border-radius:10px;background:#5400D4;color:#fff;font:inherit;font-weight:700;cursor:pointer">Reload</button></div>';
+      d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(14,10,31,.6);display:grid;place-items:center;font-family:inherit';
+      d.innerHTML = '<div style="background:var(--surface);border-radius:var(--radius-xl);padding:28px;max-width:420px;box-shadow:var(--shadow-glass)"><h2 style="margin:0 0 8px;font-size:20px">Signed in somewhere else</h2><p style="margin:0 0 16px;color:var(--ink-muted);font-size:14px;line-height:1.5">' + (now ? 'Another tab in this browser signed in as <b>' + esc(now) + '</b>.' : 'This browser was signed out.') + ' This tab was ' + esc(window.__signedAs) + ', so it has stopped saving. Use a private window to be signed in as two people at once.</p><button id="acct-reload" style="height:44px;padding:0 20px;border:0;border-radius:var(--radius-md);background:var(--brand);color:var(--on-brand);box-shadow:var(--shadow-glow);font:inherit;font-weight:600;cursor:pointer">Reload</button></div>';
       document.body.appendChild(d); document.getElementById('acct-reload').onclick = () => window.location.reload();
       return;
     }

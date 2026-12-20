@@ -30,8 +30,8 @@ tpl = patch(tpl, '<sc-if value="{{isRep}}" hint-placeholder-val="{{ false }}"><d
 tpl = patch(tpl, '<div><label for="asrep"', '<sc-if value="{{canSwitch}}" hint-placeholder-val="{{ true }}"><div><label for="asrep"', 'view-as open')
 i = tpl.index('<sc-if value="{{canSwitch}}"'); j = tpl.index('</select></div>', i) + len('</select></div>')
 tpl = tpl[:j] + '</sc-if>' + tpl[j:]
-tpl = patch(tpl, '<div style="flex:1;min-height:40px"></div>',
-            '<div style="flex:1;min-height:40px"></div>', 'spacer')
+tpl = patch(tpl, '<div class="side-spacer" style="flex:1;min-height:40px"></div>',
+            '<div class="side-spacer" style="flex:1;min-height:40px"></div>', 'spacer')
 # sign-out icon inside the profile card, next to the name
 tpl = patch(tpl, '<span style="font-size:12px;color:var(--ink-subtle)">{{roleLabel}}</span></span></div>',
             '<span style="font-size:12px;color:var(--ink-subtle)">{{roleLabel}}</span></span><button type="button" onClick="{{signOut}}" aria-label="Sign out" title="Sign out" style="margin-left:auto;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:var(--ink-subtle);cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg></button></div>', 'sign out')
