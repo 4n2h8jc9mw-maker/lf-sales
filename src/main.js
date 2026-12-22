@@ -10,7 +10,7 @@ const app = document.getElementById('app');
 // Invite / reset links land here with #...&type=invite|recovery; remember before Supabase clears it.
 const linkType = new URLSearchParams(window.location.hash.slice(1)).get('type');
 
-function screen(html) { app.innerHTML = '<div class="gate"><div class="card"><div class="brand">Team McCarthy · Sales tracker</div>' + html + '</div></div>'; }
+function screen(html) { app.innerHTML = '<div class="gate"><div class="card"><div class="brand">Sales tracker</div>' + html + '</div></div>'; }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 if (!URL || !KEY) {
