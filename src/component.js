@@ -100,7 +100,7 @@ class Component extends DCLogic {
     this._saN = st.oppNew; this._saE = st.oppEd; return (this._sa = m); }
   day(pid, d) { const e = this.state.edits[pid]; const b = (e && e[d]) || (SEED[pid] || {})[d] || null; if (this._noAdj) return b; const a = (this.satAdj()[pid] || {})[d]; if (!a) return b; return { e: 0, c: 0, cn: 0, p: 0, b: 0, ...(b || {}), s: Math.max(0, (+((b || {}).s) || 0) + a) }; }
   dates(pid) { return [...new Set([...Object.keys(SEED[pid] || {}), ...Object.keys(this.state.edits[pid] || {}), ...(this._noAdj ? [] : Object.keys(this.satAdj()[pid] || {}))])]; }
-  holUsed(pid, a, b) { let n = 0; for (const h of this.state.hols[pid] || []) { const x = h.from > a ? h.from : a, y = h.to < b ? h.to : b; if (x <= y) n += wdays(x, y); } return n; }
+  holUsed(pid, a, b) { let n = 0; for (const h of this.state.hols[pid] || []) { const x = h.from > a ? h.from : a, y = h.to < b ? h.to : b; if (x <= y) n += h.half ? 0.5 : wdays(x, y); } return n; }
   cal(pid, i) {
     const m = this.state.months[i]; const hol = this.holUsed(pid, m.from, m.to);
     if (TODAY < m.from) return { net: 0, hol, used: 0, md: 0 };
@@ -191,7 +191,7 @@ class Component extends DCLogic {
     const lpid = S.asRep, lname = (S.reps[S.asRep] || {}).name || 'Rep';
     const LK = [['e', 'Enrichments'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings']];
     const mk = (d, k, l, dis) => { const v = this.day(lpid, d) || {}; return { show: !dis, dash: !!dis, val: v[k] ? String(v[k]) : '', label: fmt(d) + ' ' + l, set: (e) => { const pid0 = this.state.pid; this.state.pid = lpid; this.setVal(d, k, e.target.value); this.state.pid = pid0; } }; };
-    const isHol = (d) => (S.hols[lpid] || []).some((h) => d >= h.from && d <= h.to);
+    const isHol = (d) => (S.hols[lpid] || []).some((h) => !h.half && d >= h.from && d <= h.to);
     const PYK = Object.keys(S0.years || {}).filter((y) => S0.years[y][11].to < S0.months[0].from).sort().pop(), PYM = PYK ? S0.years[PYK] : null, LMS = PYM ? [...PYM, ...S0.months] : S0.months, LOFF = PYM ? 12 : 0;
     const lmIdx = (d) => LMS.findIndex((m) => d >= m.from && d <= m.to), wkIn = (d) => { const st = LMS[lmIdx(d) >= LOFF ? LOFF : 0].from; return Math.floor(Math.round((pd(d) - pd(st)) / 864e5) / 7) + 1; };
     const lmi = S.lmon == null || !LMS[S.lmon] ? cm + LOFF : S.lmon, lm = LMS[lmi];
@@ -227,7 +227,7 @@ class Component extends DCLogic {
     const tmi = S.tlmon == null || !LMS[S.tlmon] ? cm + LOFF : S.tlmon, tmm = LMS[tmi];
     const TK = [['e', 'Enrich'], ['c', 'Calls'], ['cn', 'Connects'], ['p', 'Pitches'], ['b', 'Bookings'], ['s', 'Sats']];
     const xpd = { e: X.epd, c: X.cpd, cn: X.cpd * X.cc / 100, p: X.cpd * X.cc / 100 * X.cp / 100, b: X.cpd * X.cc / 100 * X.cp / 100 * X.pb / 100, s: X.bpd };
-    const onHol = (id, d) => (S.hols[id] || []).some((h) => d >= h.from && d <= h.to);
+    const onHol = (id, d) => (S.hols[id] || []).some((h) => !h.half && d >= h.from && d <= h.to);
     const working = (id, d) => { const rr = S.reps[id]; return rr && (!rr.start || rr.start <= d) && (!rr.leave || rr.leave >= d) && !onHol(id, d); };
     const dayTot = (d) => { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0 }; tlIds.forEach((id) => { const v = this.day(id, d) || {}; t.e += +v.e || 0; if (!isWE(d)) ['c', 'cn', 'p', 'b', 's'].forEach((k) => { t[k] += +v[k] || 0; }); }); return t; };
     const heads = (d) => tlIds.filter((id) => working(id, d)).length;
@@ -431,7 +431,18 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
         toggleAll: () => { const all = ACC_TABS.every(([k]) => (er.access || {})[k] !== false); upd(id, { access: Object.fromEntries(ACC_TABS.map(([k]) => [k, !all])) }); },
         canRemove: !er.pm, confirmRm: S.rmRep === id, notConfirm: S.rmRep !== id, askRemove: () => this.setState({ rmRep: id }), cancelRemove: () => this.setState({ rmRep: null }),
         doRemove: () => { const reps = { ...this.state.reps }; delete reps[id]; this.setState({ reps, editRep: null, rmRep: null }); },
-        showAccess: !er.pm, access: ACC_TABS.filter(([k]) => k !== 'tlog').map(([k, label]) => { const on = (er.access || {})[k] !== false; return { label, on: on ? 'true' : 'false', track: on ? 'var(--brand)' : 'var(--line)', knob: on ? '19px' : '3px', state: on ? 'Can see' : 'Hidden', stCol: on ? 'var(--mint-ink)' : 'var(--ink-subtle)', toggle: () => upd(id, { access: { ...(er.access || {}), [k]: !on } }) }; }), reasons: ['Performance', 'Moved to another campaign'] });
+        showAccess: !er.pm, ...(() => { const F = S.toF || { type: 'Holiday', from: '', to: '', half: false }, TY = { Holiday: ['var(--info-tint)', 'var(--info-ink)'], Sick: ['var(--danger-tint)', 'var(--danger)'], Training: ['var(--mint-tint)', 'var(--mint-ink)'], Other: ['var(--hover)', 'var(--ink-muted)'] };
+          const setF = (o) => this.setState({ toF: { ...F, ...o } }), dd = (d) => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }), nd = (h) => h.half ? 0.5 : wdays(h.from, h.to), dl = (n) => n + (n === 1 ? ' day' : ' days');
+          const to = F.half ? F.from : (F.to || F.from), lo = F.from && to < F.from ? to : F.from, hi = F.from && to < F.from ? F.from : to, n = F.from ? (F.half ? 0.5 : wdays(lo, hi)) : 0;
+          const HL2 = (S.hols[id] || []).map((h, i) => ({ h, i })).sort((a, b) => (a.h.from < b.h.from ? 1 : -1));
+          return { toOpen: !!S.toOpen, toBtn: S.toOpen ? 'Cancel' : '+ Add time off', toToggle: () => this.setState({ toOpen: !S.toOpen, toF: { type: 'Holiday', from: '', to: '', half: false } }), toF: F, toHalf: !!F.half,
+            toTypes: Object.keys(TY).map((k) => ({ label: k, pick: () => setF({ type: k }), st: k === F.type ? 'border:1px solid var(--ink);background:var(--ink);color:#fff' : 'border:1px solid var(--line);background:#fff;color:var(--ink)' })),
+            toFrom: (e) => setF({ from: e.target.value }), toTo: (e) => setF({ to: e.target.value }), toHalfT: (e) => setF({ half: e.target.checked }),
+            toPrev: F.from ? (n ? dl(n) + ' off' : 'Weekend: no working days') : '', toNoSave: !F.from || !n,
+            toSave: () => { if (!F.from || !n) return; this.setState({ hols: { ...S.hols, [id]: [...(S.hols[id] || []), { from: lo, to: hi, half: !!F.half, type: F.type, why: F.type }] }, toOpen: false, toF: null }); },
+            toList: HL2.map(({ h, i }) => { const t = TY[h.type] ? h.type : 'Holiday'; return { type: t, bg: TY[t][0], fg: TY[t][1], dates: h.from === h.to ? dd(h.from) + (h.half ? ' (half day)' : '') : dd(h.from) + ' – ' + dd(h.to), days: dl(nd(h)), del: () => { const L = [...S.hols[id]]; L.splice(i, 1); this.setState({ hols: { ...S.hols, [id]: L } }); } }; }),
+            toNone: !HL2.length };
+        })(), access: ACC_TABS.filter(([k]) => k !== 'tlog').map(([k, label]) => { const on = (er.access || {})[k] !== false; return { label, on: on ? 'true' : 'false', track: on ? 'var(--brand)' : 'var(--line)', knob: on ? '19px' : '3px', state: on ? 'Can see' : 'Hidden', stCol: on ? 'var(--mint-ink)' : 'var(--ink-subtle)', toggle: () => upd(id, { access: { ...(er.access || {}), [k]: !on } }) }; }), reasons: ['Performance', 'Moved to another campaign'] });
       ['name', 'email', 'start', 'leave', 'why', 'campaign', 'status'].forEach((k) => { ed[k] = k === 'why' ? (er.why || 'Performance') : er[k]; ed['set_' + k] = (e) => upd(id, { [k]: e.target.value }); });
       ['de', 'dc', 'dcn'].forEach((k) => { ed[k] = String(er[k]); ed['set_' + k] = (e) => upd(id, { [k]: Math.max(0, +e.target.value || 0) }); });
       ed.name = er.name; ed.months = MN.map((nm, i) => ({ id: 'rt' + i, short: nm.slice(0, 3), r: emp(er, i) ? (revOf(er)[i] || 0).toLocaleString('en-GB') : '', off: !emp(er, i), tip: emp(er, i) ? '' : 'Not employed this month', col: isBase && i === cm ? 'var(--brand)' : 'var(--ink-muted)', w: isBase && i === cm ? 800 : 600, setR: (e) => { const a = [...revOf(er)]; a[i] = Math.max(0, +String(e.target.value).replace(/[^0-9]/g, '') || 0); setRev(id, a); },
@@ -814,7 +825,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
     const op = { ...opAdd, filters: opFilters, rows: allRows, th: 'position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line);height:44px;padding:0 12px;font-size:13px;font-weight:400;color:var(--ink-subtle);text-align:center;white-space:nowrap;', qs: opQs, pickMonth: oM < 0 && !S.adding, inMonth: oM >= 0, inList: oM >= 0 && !sel && !S.adding, inOpp: !!sel && !S.adding, title: S.role === 'rep' || oScope === 'mine' ? 'My opportunities' : 'Team opportunities', isMgrV: S.role !== 'rep', scopes: [['team', 'Team'], ['mine', 'Mine']].map(([k, l]) => ({ label: l, on: oScope === k, go: () => this.setState({ pScope: k, oppSel: null }), style: 'height:34px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:' + (oScope === k ? 'var(--brand-tint)' : 'transparent') + ';color:' + (oScope === k ? 'var(--brand-ink)' : 'var(--ink-muted)') })), months: opMonths, years: oppYears, multiYear: oppYears.length > 1, totN: opTot.n, totV: '£' + Math.round(opTot.v).toLocaleString('en-GB'),
       mTitle: oM >= 0 ? MN[oM] + ' opportunities' : '', mSub: oM >= 0 ? opMonths[oM].range + ' · ' + opMonths[oM].n + ' opps · ' + opMonths[oM].l + ' lives · ' + opMonths[oM].v : '', n: oM >= 0 ? opMonths[oM].n : 0, back: () => this.setState({ oppM: null, oppF: 'All', oppSel: null, adding: false }) };
     const navSt = (on) => 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:34px;padding:0 8px;margin:0;border:0;border-radius:6px;font:inherit;font-size:14px;font-weight:' + (on ? 600 : 400) + ';cursor:pointer;background:' + (on ? 'var(--hover)' : 'transparent') + ';color:var(--ink);';
-    const acc = S.role === 'rep' ? ((S.reps[S.asRep] || {}).access || {}) : {};
+    const acc = {};
     const can = (k) => S.role !== 'rep' || acc[k] !== false;
     const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
     const navHide = S.navHide !== undefined ? S.navHide : lsGet('st.navHide') === '1', scrOpen = S.scrPane !== undefined ? S.scrPane : lsGet('st.scrPane') === '1', scrWide = S.scrWide !== undefined ? S.scrWide : lsGet('st.scrWide') === '1';
