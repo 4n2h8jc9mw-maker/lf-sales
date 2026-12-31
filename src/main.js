@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { mount } from './dc.js';
-import { rollYear } from './years.js';
+import { rollYear, moveBaseData } from './years.js';
 import template from './template.html?raw';
 import { fromRows, startSync } from './sync.js';
 import './app.css';
@@ -89,6 +89,7 @@ if (!URL || !KEY) {
     const loaded = fromRows(rows || []);
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const ry = rollYear(loaded.months, loaded.years, today);
+    if (ry.changed && loaded.months && loaded.reps) loaded.reps = moveBaseData(loaded.reps, loaded.months[11].to.slice(0, 4), ry.months[11].to.slice(0, 4));
     if (ry.changed || !loaded.months) { loaded.months = ry.months; loaded.years = ry.years; }
     globalThis.__BASE_MONTHS__ = ry.months;
     const { Component } = await import('./component.js');

@@ -21,3 +21,21 @@ export function rollYear(months, years, today) {
   const out = { ...all }; delete out[yr(hit)];
   return { months: hit, years: out, changed: true };
 }
+
+// When the current year moves (rollYear swapped `months`), the per-rep targets keyed to the base
+// year move with it: base arrays (rev, satT, liveT) go to `<k>Y[old]`, and `<k>Y[new]` becomes base.
+export function moveBaseData(reps, oldY, newY) {
+  if (!reps || oldY === newY) return reps;
+  const out = {};
+  for (const [id, r0] of Object.entries(reps)) {
+    const r = { ...r0 };
+    for (const [k, blank] of [['rev', 0], ['satT', ''], ['liveT', '']]) {
+      const kY = k + 'Y', m = { ...(r[kY] || {}) };
+      if (r[k] != null && m[oldY] == null) m[oldY] = r[k];
+      r[k] = m[newY] != null ? m[newY] : Array(12).fill(blank);
+      delete m[newY]; r[kY] = m;
+    }
+    out[id] = r;
+  }
+  return out;
+}

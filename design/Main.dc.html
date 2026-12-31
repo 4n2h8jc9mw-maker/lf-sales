@@ -799,8 +799,8 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 <p style="margin:6px 0 10px;font-size:13px;color:var(--ink-subtle)">Days off are taken out of their targets, so they don't fall behind.</p>
 <sc-if value="{{ed.toOpen}}" hint-placeholder-val="{{ false }}"><div style="padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--side);margin-bottom:10px">
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><sc-for list="{{ed.toTypes}}" as="tt" hint-placeholder-count="4"><button type="button" onClick="{{tt.pick}}" style="height:28px;padding:0 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;{{tt.st}}">{{tt.label}}</button></sc-for></div>
-<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><label style="font-size:12px;color:var(--ink-subtle)">From<br><input type="date" value="{{ed.toF.from}}" onInput="{{ed.toFrom}}" style="height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff"></label>
-<label style="font-size:12px;color:var(--ink-subtle)">To<br><input type="date" value="{{ed.toF.to}}" onInput="{{ed.toTo}}" disabled="{{ed.toHalf}}" style="height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff"></label>
+<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div><label for="to_from" style="font-size:12px;color:var(--ink-subtle);display:block;margin-bottom:4px">From</label><input id="to_from" type="date" value="{{ed.toFrom_v}}" onChange="{{ed.toFrom}}" style="height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff"></div>
+<div><label for="to_to" style="font-size:12px;color:var(--ink-subtle);display:block;margin-bottom:4px">To</label><input id="to_to" type="date" value="{{ed.toTo_v}}" onChange="{{ed.toTo}}" disabled="{{ed.toHalf}}" style="height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff"></div>
 <label style="display:flex;align-items:center;gap:6px;height:34px;font-size:13px;color:var(--ink)"><input type="checkbox" checked="{{ed.toHalf}}" onChange="{{ed.toHalfT}}"> Half day</label>
 <span style="font-size:13px;color:var(--ink-subtle);margin-left:auto">{{ed.toPrev}}</span><button type="button" class="btn-p" onClick="{{ed.toSave}}" disabled="{{ed.toNoSave}}" style="height:34px;padding:0 14px;border-radius:8px;font-size:14px">Save</button></div>
 </div></sc-if>
@@ -912,7 +912,7 @@ class Component extends DCLogic {
   }
   monthOf(s) { return this.state.months.findIndex((m) => s >= m.from && s <= m.to); }
   weekOf(s) { return Math.floor(Math.round((pd(s) - pd(this.state.months[0].from)) / 864e5) / 7) + 1; }
-  curYear() { const base = DEF_MONTHS[11].to.slice(0, 4), all = { [base]: this.state.months, ...this.state.years }; return Object.keys(all).find((y) => all[y][0].from <= TODAY && all[y][11].to >= TODAY) || base; }
+  curYear() { const base = this.state.months[11].to.slice(0, 4), all = { [base]: this.state.months, ...this.state.years }; return Object.keys(all).find((y) => all[y][0].from <= TODAY && all[y][11].to >= TODAY) || base; }
   async createRep() {
     const n = this.state.newRep || {}, name = (n.name || '').trim(), email = (n.email || '').trim().toLowerCase();
     if (!name) return this.setState({ newRepErr: 'Enter their full name.' });
@@ -969,7 +969,7 @@ class Component extends DCLogic {
   setMonth(i, f, v) { if (!v) return; const ms = this.state.months.map((m) => ({ ...m })); ms[i][f] = v; this.setState({ months: ms }); }
   aggMany(ids, idx) { const t = { e: 0, c: 0, cn: 0, p: 0, b: 0, s: 0, md: 0 }; for (const id of ids) { const a = this.agg(id, idx); for (const k in t) t[k] += a[k]; } return t; }
   renderVals() {
-    const S0 = this.state, baseKey = DEF_MONTHS[11].to.slice(0, 4), yrsAll = { ...(S0.years || {}), [baseKey]: S0.months };
+    const S0 = this.state, baseKey = S0.months[11].to.slice(0, 4), yrsAll = { ...(S0.years || {}), [baseKey]: S0.months };
     const vy = S0.page === 'opp' && S0.oppY && S0.oppY !== baseKey && yrsAll[S0.oppY] ? S0.oppY : null, VM = vy ? yrsAll[vy] : S0.months;
     const inMo = (d) => (d ? VM.findIndex((mm) => d >= mm.from && d <= mm.to) : -1);
     // Each deal belongs to the business month (and year) its sat or booked date falls in.
@@ -1214,7 +1214,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
     const pageSt = (on) => 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:44px;padding:0 12px;margin-bottom:2px;border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:' + (on ? 'var(--brand-tint)' : 'transparent') + ';color:' + (on ? 'var(--brand-ink)' : 'var(--ink)');
     const pages = [['dash', 'Performance', '▦'], ['log', 'Log my numbers', '✎']].map(([k, l, ic]) => ({ label: l, icon: ic, cur: S.page === k ? 'page' : 'false', style: pageSt(S.page === k), go: () => this.setState({ page: k }) }));
     /* setup */
-    const spid = S.spid || 'p1', baseY = DEF_MONTHS[11].to.slice(0, 4);
+    const spid = S.spid || 'p1', baseY = S.months[11].to.slice(0, 4);
     const ALLY = { [baseY]: S.months, ...S.years }, ylist = Object.keys(ALLY).sort(), ySel = S.ySel && ALLY[S.ySel] ? S.ySel : this.curYear(), ME = ALLY[ySel];
     const wkOf = (d) => Math.floor(Math.round((pd(d) - pd(ME[0].from)) / 864e5) / 7) + 1;
     const setM = (i, f, v) => { if (!v) return; if (ySel === baseY) return this.setMonth(i, f, v); const ms = ME.map((m) => ({ ...m })); ms[i][f] = v; this.setState({ years: { ...this.state.years, [ySel]: ms } }); };
@@ -1241,7 +1241,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
     const sum = (a) => a.reduce((x, y) => x + (+y || 0), 0), gbp = (v) => '£' + Math.round(v).toLocaleString('en-GB');
     const upd = (id, patch) => this.setState({ reps: { ...this.state.reps, [id]: { ...this.state.reps[id], ...patch } } });
     const setRev = (id, arr) => (tY === baseY2 ? upd(id, { rev: arr }) : upd(id, { revY: { ...(this.state.reps[id].revY || {}), [tY]: arr } }));
-    const baseY2 = DEF_MONTHS[11].to.slice(0, 4), YM = { [baseY2]: S.months, ...S.years }, yl = Object.keys(YM).sort(), tY = S.tYear && YM[S.tYear] ? S.tYear : this.curYear(), TM = YM[tY], isBase = tY === baseY2;
+    const baseY2 = S.months[11].to.slice(0, 4), YM = { [baseY2]: S.months, ...S.years }, yl = Object.keys(YM).sort(), tY = S.tYear && YM[S.tYear] ? S.tYear : this.curYear(), TM = YM[tY], isBase = tY === baseY2;
     const revOf = (r, y = tY) => (y === baseY2 ? r.rev : (r.revY || {})[y] || Array(12).fill(0));
     const SX0 = { lr: parseFloat((S.sexp || {}).lr) || 70 };
     const arrOf = (r, k, y = tY) => (y === baseY2 ? r[k] : (r[k + 'Y'] || {})[y]) || Array(12).fill('');
@@ -1282,7 +1282,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
           const setF = (o) => this.setState({ toF: { ...F, ...o } }), dd = (d) => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }), nd = (h) => h.half ? 0.5 : wdays(h.from, h.to), dl = (n) => n + (n === 1 ? ' day' : ' days');
           const to = F.half ? F.from : (F.to || F.from), lo = F.from && to < F.from ? to : F.from, hi = F.from && to < F.from ? F.from : to, n = F.from ? (F.half ? 0.5 : wdays(lo, hi)) : 0;
           const HL2 = (S.hols[id] || []).map((h, i) => ({ h, i })).sort((a, b) => (a.h.from < b.h.from ? 1 : -1));
-          return { toOpen: !!S.toOpen, toBtn: S.toOpen ? 'Cancel' : '+ Add time off', toToggle: () => this.setState({ toOpen: !S.toOpen, toF: { type: 'Holiday', from: '', to: '', half: false } }), toF: F, toHalf: !!F.half,
+          return { toOpen: !!S.toOpen, toBtn: S.toOpen ? 'Cancel' : '+ Add time off', toToggle: () => this.setState({ toOpen: !S.toOpen, toF: { type: 'Holiday', from: '', to: '', half: false } }), toF: F, toFrom_v: F.from, toTo_v: F.half ? F.from : F.to, toHalf: !!F.half,
             toTypes: Object.keys(TY).map((k) => ({ label: k, pick: () => setF({ type: k }), st: k === F.type ? 'border:1px solid var(--ink);background:var(--ink);color:#fff' : 'border:1px solid var(--line);background:#fff;color:var(--ink)' })),
             toFrom: (e) => setF({ from: e.target.value }), toTo: (e) => setF({ to: e.target.value }), toHalfT: (e) => setF({ half: e.target.checked }),
             toPrev: F.from ? (n ? dl(n) + ' off' : 'Weekend: no working days') : '', toNoSave: !F.from || !n,
@@ -1309,14 +1309,14 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
       ['bs', 'Book → Sat', 'Conversion', 'Sats ÷ bookings', '%', 0.5, 'Rate and Sats count'],
       ['bpd', 'Sats per day', 'Output', 'Sats ÷ working days', 'per day', 0.05, 'SPD']
     ];
-    const xBase = DEF_MONTHS[11].to.slice(0, 4), xYears = Object.keys({ [xBase]: 1, ...S.years }).sort(), xY = S.xYear && xYears.includes(S.xYear) ? S.xYear : this.curYear();
-    const expFor = (y) => { if (y === xBase) return S.exp; const e = (S.expY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return expFor(xYears[i - 1]); };
+    const xBase = S.months[11].to.slice(0, 4), xYears = Object.keys({ [xBase]: 1, ...S.years }).sort(), xY = S.xYear && xYears.includes(S.xYear) ? S.xYear : this.curYear();
+    const expFor = (y) => { if (y === xBase) return S.exp; const e = (S.expY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return i > 0 ? expFor(xYears[i - 1]) : S.exp; };
     const EX = expFor(xY);
     const setX = (k, v) => (xY === xBase ? this.setState({ exp: { ...this.state.exp, [k]: v } }) : this.setState({ expY: { ...(this.state.expY || {}), [xY]: { ...EX, [k]: v } } }));
     const xp = { pills: xYears.map((y) => ({ label: y, on: y === xY, go: () => this.setState({ xYear: y }), style: 'min-height:30px;padding:0 14px;border-radius:100px;font-size:13px;font-weight:700;cursor:pointer;border:1px solid ' + (y === xY ? 'var(--brand)' : 'var(--line)') + ';background:' + (y === xY ? 'var(--brand-tint)' : '#fff') + ';color:' + (y === xY ? 'var(--brand-ink)' : 'var(--ink-muted)') })) };
     { const f = (k) => parseFloat(EX[k]) || 0, cn = f('cpd') * f('cc') / 100, p = cn * f('cp') / 100, b = p * f('pb') / 100; const fx = (v) => (v < 10 ? v.toFixed(2) : v.toFixed(1)); xp.dcn = fx(cn); xp.dp = fx(p); xp.db = fx(b); const sd = b * f('bs') / 100; xp.ds = fx(sd); xp.dsw = (sd * 5).toFixed(1); xp.ds4 = (sd * 20).toFixed(1); xp.ds5 = (sd * 25).toFixed(1); }
     ['epd', 'cpd', 'cc', 'cp', 'pb', 'bs', 'bpd'].forEach((k) => { xp[k] = String(EX[k]); xp['set_' + k] = (e) => setX(k, String(e.target.value).replace(/[^0-9.]/g, '')); });
-    const sexpFor = (y) => { if (y === xBase) return S.sexp; const e = (S.sexpY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return sexpFor(xYears[i - 1]); };
+    const sexpFor = (y) => { if (y === xBase) return S.sexp; const e = (S.sexpY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return i > 0 ? sexpFor(xYears[i - 1]) : S.sexp; };
     const SXE = sexpFor(xY), sf = (o, k) => parseFloat(o[k]) || 0;
     const setSX = (k, v) => (xY === xBase ? this.setState({ sexp: { ...this.state.sexp, [k]: v } }) : this.setState({ sexpY: { ...(this.state.sexpY || {}), [xY]: { ...SXE, [k]: v } } }));
     const sx = {};
