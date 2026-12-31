@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-displ
 .btn-t{border:0;background:none;padding:0;color:var(--brand-ink);font:inherit;font-weight:600;cursor:pointer}
 .chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;border-radius:4px;font-size:13px;font-weight:400;white-space:nowrap}
 a{color:var(--ink)}a:hover{color:#000}
-.app-scroll>*:not([style*="position:fixed"]):not([style*="position: fixed"]){max-width:1360px;width:100%;margin-left:0!important;margin-right:auto!important;box-sizing:border-box}.nb:hover{background:var(--hover)!important}.tile:hover{background:var(--side)!important}.row:hover{background:var(--side)}
+.app-scroll>*:not(.home-col):not([style*="position:fixed"]):not([style*="position: fixed"]){max-width:1360px;width:100%;margin-left:0!important;margin-right:auto!important;box-sizing:border-box}.nb:hover{background:var(--hover)!important}.tile:hover{background:var(--side)!important}.row:hover{background:var(--side)}
 @media (max-width:760px){.app-root{flex-direction:column;height:auto!important;min-height:100vh;overflow:visible!important}.app-side{width:auto!important;margin:8px 8px 0!important;padding:8px!important;flex-direction:row!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;border-radius:var(--radius-lg)!important}.app-side>div:first-child{padding:0 6px 0 2px!important}.side-brand-text{display:none!important}.scr-pane{position:fixed;inset:0;width:auto!important;max-width:none!important;z-index:90}.hide-sm{display:none}.opp-q-grid{grid-template-columns:1fr!important}.app-scroll section{overflow-x:auto}.app-side .label,.app-side .side-spacer,.app-side .side-spacer~*{display:none!important}.app-side button{width:auto!important;flex:none;white-space:nowrap}.app-main{overflow:visible!important}.app-scroll{overflow:visible!important;padding:16px 12px 32px!important}.app-main header{margin:8px 8px 0!important;padding:0 14px!important}.app-main header .label{display:none}h1{font-size:30px!important;line-height:36px!important}}
 button,input,select{font-family:inherit}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
@@ -137,7 +137,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 </div>
 </sc-if>
 <sc-if value="{{isPerf}}" hint-placeholder-val="{{ true }}">
-<div style="max-width:960px;width:100%;margin:0;padding:20px 0 60px">
+<div class="home-col" style="max-width:960px;width:100%;margin:0 auto;padding:20px 0 60px">
 <h1 style="margin:0 0 4px;font-size:36px;line-height:44px;font-weight:700">{{hm.greet}}</h1>
 <p style="margin:0 0 28px;color:var(--ink-subtle)">{{hm.dateLine}}</p>
 <sc-if value="{{pf.isMgr}}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;margin:-12px 0 20px;font-size:14px;color:var(--ink-subtle)"><label for="hm-who">Showing</label><select id="hm-who" onChange="{{pf.pickWho}}" style="height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit;font-size:14px;background:#fff;color:var(--ink)"><sc-for list="{{pf.whoOpts}}" as="w" hint-placeholder-count="3"><option value="{{w.v}}" selected="{{w.sel}}">{{w.l}}</option></sc-for></select></div></sc-if>
