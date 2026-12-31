@@ -17,7 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-displ
 .chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;border-radius:4px;font-size:13px;font-weight:400;white-space:nowrap}
 a{color:var(--ink)}a:hover{color:#000}
 .app-scroll>*:not([style*="position:fixed"]):not([style*="position: fixed"]){max-width:1360px;width:100%;margin-left:0!important;margin-right:auto!important;box-sizing:border-box}.nb:hover{background:var(--hover)!important}.tile:hover{background:var(--side)!important}.row:hover{background:var(--side)}
-@media (max-width:760px){.app-root{flex-direction:column;height:auto!important;min-height:100vh;overflow:visible!important}.app-side{width:auto!important;margin:8px 8px 0!important;padding:8px!important;flex-direction:row!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;border-radius:var(--radius-lg)!important}.app-side>div:first-child{padding:0 6px 0 2px!important}.side-brand-text{display:none!important}.opp-q-grid{grid-template-columns:1fr!important}.app-scroll section{overflow-x:auto}.app-side .label,.app-side .side-spacer,.app-side .side-spacer~*{display:none!important}.app-side button{width:auto!important;flex:none;white-space:nowrap}.app-main{overflow:visible!important}.app-scroll{overflow:visible!important;padding:16px 12px 32px!important}.app-main header{margin:8px 8px 0!important;padding:0 14px!important}.app-main header .label{display:none}h1{font-size:30px!important;line-height:36px!important}}
+@media (max-width:760px){.app-root{flex-direction:column;height:auto!important;min-height:100vh;overflow:visible!important}.app-side{width:auto!important;margin:8px 8px 0!important;padding:8px!important;flex-direction:row!important;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;border-radius:var(--radius-lg)!important}.app-side>div:first-child{padding:0 6px 0 2px!important}.side-brand-text{display:none!important}.scr-pane{position:fixed;inset:0;width:auto!important;max-width:none!important;z-index:90}.hide-sm{display:none}.opp-q-grid{grid-template-columns:1fr!important}.app-scroll section{overflow-x:auto}.app-side .label,.app-side .side-spacer,.app-side .side-spacer~*{display:none!important}.app-side button{width:auto!important;flex:none;white-space:nowrap}.app-main{overflow:visible!important}.app-scroll{overflow:visible!important;padding:16px 12px 32px!important}.app-main header{margin:8px 8px 0!important;padding:0 14px!important}.app-main header .label{display:none}h1{font-size:30px!important;line-height:36px!important}}
 button,input,select{font-family:inherit}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
@@ -35,7 +35,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 </helmet>
 <div class="app-root" style="font-family:var(--font-display);color:var(--ink);background:transparent;position:relative;z-index:1;font-size:15px;line-height:1.5;height:100vh;display:flex;overflow:hidden">
 <div class="prism-bg" aria-hidden="true"></div>
-<aside class="app-side" style="flex:none;width:240px;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;padding:10px 8px;position:relative;z-index:1;box-sizing:border-box">
+<sc-if value="{{navOn}}" hint-placeholder-val="{{ true }}"><aside class="app-side" style="flex:none;width:240px;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;padding:10px 8px;position:relative;z-index:1;box-sizing:border-box">
 <div style="display:flex;align-items:center;gap:10px;padding:2px 8px 10px"><span aria-hidden="true" style="width:22px;height:22px;flex:none;border-radius:5px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700">S</span><div class="side-brand-text" style="display:flex;flex-direction:column;line-height:1.15"><span style="font-size:14px;font-weight:600">Sales tracker</span></div></div>
 <div class="label" style="padding:14px 8px 4px;font-size:12px">Today</div>
 <button type="button" class="nb" onClick="{{goPerf}}" aria-current="{{perfCur}}" style="{{perfSt}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg><span>Home</span></button>
@@ -55,13 +55,16 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 <sc-if value="{{canSwitch}}" hint-placeholder-val="{{ true }}"><div><label for="asrep" style="display:block;font-size:11px;color:var(--ink-subtle);margin-bottom:4px">View as</label><select id="asrep" onChange="{{pickView}}" style="width:100%;min-height:36px;padding:4px 10px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:44px"><sc-for list="{{viewOpts}}" as="p" hint-placeholder-count="5"><option value="{{p.id}}" selected="{{p.sel}}" style="color:var(--ink)">{{p.name}}</option></sc-for></select></div></sc-if>
 <sc-if value="{{isMgr}}" hint-placeholder-val="{{ true }}"><div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><button type="button" class="nb" onClick="{{goSetup}}" aria-current="{{setupCur}}" style="{{setupSt}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path></svg><span>Setup</span></button></div></sc-if>
 </div>
-</aside>
+</aside></sc-if>
 <main class="app-main" style="flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column">
 <sc-if value="{{viewBanner}}" hint-placeholder-val="{{ false }}"><div role="status" style="flex:none;display:flex;align-items:center;justify-content:center;gap:14px;height:36px;background:var(--danger);color:#fff;font-size:13px;font-weight:700"><span>You're viewing <b style="font-weight:700">{{viewName}}</b>'s account</span><button type="button" onClick="{{backToMe}}" style="height:24px;padding:0 10px;border:1px solid rgba(255,255,255,.6);border-radius:7px;background:transparent;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer">Back to my view</button></div></sc-if>
-<header style="flex:none;padding:0 16px;display:flex;align-items:center;gap:8px;height:44px;box-sizing:border-box;font-size:14px">
+<header style="flex:none;padding:0 16px 0 8px;display:flex;align-items:center;gap:8px;height:44px;box-sizing:border-box;font-size:14px">
+<button type="button" class="nb" onClick="{{toggleNav}}" aria-pressed="{{navPressed}}" aria-label="{{navLabel}}" title="{{navLabel}}" style="flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--ink-subtle);cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
 <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:8px"><sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2"><sc-if value="{{c.sep}}" hint-placeholder-val="{{ true }}"><span style="color:var(--line)" aria-hidden="true">/</span></sc-if><sc-if value="{{c.link}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.go}}" style="border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--brand);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--brand-tint)">{{c.label}}</button></sc-if><sc-if value="{{c.plain}}" hint-placeholder-val="{{ true }}"><span style="font-size:13px;color:{{c.col}};font-weight:{{c.fw}}">{{c.label}}</span></sc-if></sc-for></nav>
-<span class="label" style="margin-left:auto">{{todayLabel}}</span>
+<span class="label hide-sm" style="margin-left:auto">{{todayLabel}}</span>
+<sc-if value="{{scrBtn}}" hint-placeholder-val="{{ true }}"><button type="button" class="nb" onClick="{{toggleScr}}" aria-pressed="{{scrPressed}}" style="flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:{{scrBtnBg}};color:var(--ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Scripts</button></sc-if>
 </header>
+<div style="flex:1;min-height:0;display:flex">
 <div class="app-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:{{contentPad}};width:100%;box-sizing:border-box">
 <sc-if value="{{isDash}}" hint-placeholder-val="{{ true }}">
 <div style="display:flex;flex-direction:column;gap:14px">
@@ -789,6 +792,33 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 </div>
 </sc-if>
 
+</div>
+<sc-if value="{{sp2.on}}" hint-placeholder-val="{{ false }}"><aside aria-label="Scripts" class="scr-pane" style="flex:none;width:{{sp2.w}};max-width:60vw;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0">
+<div style="flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)">
+<label for="scr-pick" class="label" style="flex:none">Script</label>
+<select id="scr-pick" onChange="{{sp2.pick}}" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit;font-size:14px;background:#fff;color:var(--ink)"><sc-for list="{{sp2.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" selected="{{o.sel}}">{{o.l}}</option></sc-for></select>
+<button type="button" class="nb" onClick="{{sp2.wide}}" aria-label="{{sp2.wideLabel}}" title="{{sp2.wideLabel}}" style="flex:none;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--ink-subtle);font:inherit;font-size:13px;cursor:pointer">{{sp2.wideTxt}}</button>
+<button type="button" class="nb" onClick="{{toggleScr}}" aria-label="Close scripts" style="flex:none;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--ink-subtle);font-size:18px;cursor:pointer">×</button>
+</div>
+<sc-if value="{{sp2.none}}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:16px;color:var(--ink-subtle)">No scripts yet. Your manager adds them in Training → Scripts.</p></sc-if>
+<sc-if value="{{dev.selDoc}}" hint-placeholder-val="{{ true }}"><iframe src="{{dev.docEmbed}}" title="{{dev.selLabel}}" style="flex:1;min-height:0;width:100%;border:0;background:#fff"></iframe></sc-if>
+<sc-if value="{{sp2.md}}" hint-placeholder-val="{{ false }}"><div style="flex:1;min-height:0;overflow-y:auto;padding:4px 16px 24px">
+<sc-for list="{{dev.secs}}" as="sc" hint-placeholder-count="4">
+<div style="padding:14px 0;border-top:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:var(--ink-subtle);font-size:13px">{{sc.n}}</span><h3 style="margin:0;font-size:15px;font-weight:600;flex:1">{{sc.h}}</h3><sc-if value="{{sc.hasMin}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:var(--ink-subtle)">{{sc.mins}}</span></sc-if></div>
+<div style="display:grid;gap:6px">
+<sc-for list="{{sc.items}}" as="ln" hint-placeholder-count="3">
+<sc-if value="{{ln.say}}" hint-placeholder-val="{{ true }}"><p style="margin:0;font-size:14px;line-height:1.6">{{ln.t}}</p></sc-if>
+<sc-if value="{{ln.sub}}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px;font-size:13px;font-weight:600;color:var(--ink-subtle)">{{ln.t}}</div></sc-if>
+<sc-if value="{{ln.bullet}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;font-size:14px;line-height:1.5"><span aria-hidden="true" style="color:var(--ink-subtle)">•</span><span>{{ln.t}}</span></div></sc-if>
+<sc-if value="{{ln.cue}}" hint-placeholder-val="{{ false }}"><div style="justify-self:start;padding:3px 8px;border-radius:4px;background:var(--warn-tint);color:var(--warn-ink);font-size:13px">Pause: {{ln.t}}</div></sc-if>
+<sc-if value="{{ln.coach}}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:var(--ink-subtle);font-style:italic">{{ln.t}}</div></sc-if>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div></sc-if>
+</aside></sc-if>
 </div>
 </main>
 </div>
