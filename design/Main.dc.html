@@ -338,7 +338,7 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 <div style="{{od.notesWrap}}">
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex:none">
 <span style="font-size:12px;font-weight:700;color:var(--ink-subtle);letter-spacing:.04em">OPPORTUNITY NOTES</span><sc-if value="{{od.focus}}" hint-placeholder-val="{{ false }}"><b style="font-size:16px;color:var(--ink)">{{od.name}}</b></sc-if>
-<span style="margin-left:auto;font-size:12px;color:var(--mint-ink);font-weight:700">{{od.saved}}</span><button type="button" onClick="{{od.toggleFocus}}" aria-pressed="{{od.focus}}" style="display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{od.focusIcon}}"></path></svg>{{od.focusLabel}}</button>
+<span style="margin-left:auto;font-size:12px;color:var(--mint-ink);font-weight:700">{{od.saved}}</span>
 </div>
 <div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:stretch">
 <div style="min-width:0;display:flex;flex-direction:column;gap:10px">
@@ -1597,8 +1597,8 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
             const all = sf === fields.length; return { title, rows, done: sf + '/' + fields.length, pillBg: all ? 'var(--mint-tint)' : 'var(--danger-tint)', pillCol: all ? 'var(--mint-ink)' : 'var(--danger)' }; });
           return { tplSecs, tplCols: [{ secs: [tplSecs[0]] }, { secs: [tplSecs[1], tplSecs[2]] }, { secs: [tplSecs[3], tplSecs[4]] }], tplDone: filled + '/' + total + ' filled', tplPct: Math.round(filled / total * 100) + '%', tplCol: filled === total ? 'var(--mint-ink)' : 'var(--danger)' }; })(),
         notesRows: Math.max(3, (e.notes !== undefined ? e.notes : sel.notes0 || '').split('\n').reduce((n, l) => n + 1 + Math.floor(l.length / 70), 0)),
-        focus: !!S.focus, toggleFocus: () => this.setState({ focus: !S.focus }), focusLabel: S.focus ? 'Exit full screen' : 'Full screen', focusIcon: S.focus ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
-        notesWrap: S.focus ? 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;min-height:0;background:#fff;padding:24px 40px' : 'display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:16px 18px',
+        focus: false, toggleFocus: () => this.setState({ focus: !S.focus }), focusLabel: S.focus ? 'Exit full screen' : 'Full screen', focusIcon: S.focus ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+        notesWrap: false ? 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;min-height:0;background:#fff;padding:24px 40px' : 'display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:16px 18px',
         notesOpen: !!S.notesOpen, openNotes: () => this.setState({ notesOpen: true }), closeNotes: () => this.setState({ notesOpen: false }),
         taskShow: sel.nextD === '9999' ? '' : sel.task, isWon: sel.status === 'Closed won', isUp: sel.status === 'Pledge' && !!e.upVal, upValTxt: e.upVal ? 'Pledged £' + e.upVal.toLocaleString('en-GB') : '', urgTxt: e.urgency || '', reasonTxt: e.reason || '',
         isDead: sel.status === 'Dead', canDead: sel.status !== 'Dead' && sel.status !== 'Closed won', deadAsk: S.deadAsk === sel.key, deadIdle: S.deadAsk !== sel.key, prevSt: e.prevStatus || 'In Play/Live',
