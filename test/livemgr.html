@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/src/app.css"></head><body><div id="app"></div>
+<script type="module">
+// Manager harness fed with rows injected by the test runner (window.__rows), mounted like main.js.
+import { mount } from '/src/dc.js';
+import { rollYear, moveBaseData } from '/src/years.js';
+import template from '/src/template.html?raw';
+import { fromRows } from '/src/sync.js';
+const rows = window.__rows || [];
+const loaded = fromRows(rows);
+const today = window.__today || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ry = rollYear(loaded.months, loaded.years, today);
+if (ry.changed && loaded.months && loaded.reps) loaded.reps = moveBaseData(loaded.reps, loaded.months[11].to.slice(0, 4), ry.months[11].to.slice(0, 4));
+if (ry.changed || !loaded.months) { loaded.months = ry.months; loaded.years = ry.years; }
+const { Component } = await import('/src/component.js');
+const comp = new Component({});
+Object.assign(comp.state, loaded);
+comp.auth = { role: 'mgr', pid: 'mgr', name: 'Matt', email: 'matthewnmccarthy@outlook.com', signOut() {}, invite: null };
+const firstRep = Object.keys(comp.state.reps || {}).find((id) => !comp.state.reps[id].pm);
+Object.assign(comp.state, { role: 'mgr', asRep: firstRep || 'mgr', page: 'perf' });
+window.comp = comp;
+mount(template, comp, document.getElementById('app'));
+</script></body></html>
