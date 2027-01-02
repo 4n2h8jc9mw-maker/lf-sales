@@ -75,13 +75,14 @@ export function startSync({ supabase, comp, teamId, me, rows, onStatus }) {
   // Reps added in Setup → Reps (with an email) get access; leavers lose it.
   async function syncMembers() {
     const reps = comp.state.reps || {};
-    const want = Object.entries(reps).filter(([, r]) => !r.pm && r.email && r.status !== 'Left')
+    const want = Object.entries(reps).filter(([, r]) => !r.pm && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((r.email || '').trim()) && r.status !== 'Left')
       .map(([pid, r]) => ({ email: r.email.trim().toLowerCase(), team_id: teamId, pid, role: 'rep', name: r.name || '' }));
     const { data: have, error } = await supabase.from('members').select('email,pid').eq('team_id', teamId).eq('role', 'rep');
     if (error) throw error;
-    if (want.length) { const { error: e2 } = await supabase.from('members').upsert(want, { onConflict: 'email' }); if (e2) throw new Error('Rep access: ' + e2.message); }
+    // Remove old rows first (a changed email keeps the same pid, which must stay unique), then add or update.
     const keep = new Set(want.map((w) => w.email));
-    for (const x of have || []) if (!keep.has(x.email)) await supabase.from('members').delete().match({ email: x.email, team_id: teamId });
+    for (const x of have || []) if (!keep.has(x.email)) { const { error: e3 } = await supabase.from('members').delete().match({ email: x.email, team_id: teamId }); if (e3) throw new Error('Rep access: ' + e3.message); }
+    if (want.length) { const { error: e2 } = await supabase.from('members').upsert(want, { onConflict: 'email' }); if (e2) throw new Error('Rep access: ' + e2.message); }
   }
 
   function schedule() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 600); }
