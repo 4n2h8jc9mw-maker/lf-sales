@@ -1229,8 +1229,8 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
     const pageSt = (on) => 'display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:44px;padding:0 12px;margin-bottom:2px;border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:' + (on ? 'var(--brand-tint)' : 'transparent') + ';color:' + (on ? 'var(--brand-ink)' : 'var(--ink)');
     const pages = [['dash', 'Performance', '▦'], ['log', 'Log my numbers', '✎']].map(([k, l, ic]) => ({ label: l, icon: ic, cur: S.page === k ? 'page' : 'false', style: pageSt(S.page === k), go: () => this.setState({ page: k }) }));
     /* setup */
-    const spid = S.spid || 'p1', baseY = S.months[11].to.slice(0, 4);
-    const ALLY = { [baseY]: S.months, ...S.years }, ylist = Object.keys(ALLY).sort(), ySel = S.ySel && ALLY[S.ySel] ? S.ySel : this.curYear(), ME = ALLY[ySel];
+    const spid = S.spid || 'p1', baseY = S0.months[11].to.slice(0, 4);
+    const ALLY = { [baseY]: S0.months, ...S0.years }, ylist = Object.keys(ALLY).sort(), ySel = S.ySel && ALLY[S.ySel] ? S.ySel : this.curYear(), ME = ALLY[ySel];
     const wkOf = (d) => Math.floor(Math.round((pd(d) - pd(ME[0].from)) / 864e5) / 7) + 1;
     const setM = (i, f, v) => { if (!v) return; if (ySel === baseY) return this.setMonth(i, f, v); const ms = ME.map((m) => ({ ...m })); ms[i][f] = v; this.setState({ years: { ...this.state.years, [ySel]: ms } }); };
     const surows = ME.map((m, i) => ({ name: MN[i], from: m.from, to: m.to, labFrom: MN[i] + ' starts', labTo: MN[i] + ' ends', st: ySel === baseY && i === cm ? 'background:var(--brand-tint);' : '', weeks: String(Math.round((Math.round((pd(m.to) - pd(m.from)) / 864e5) + 1) / 7)), net: String(wdays(m.from, m.to)), wk: wkOf(m.from) + '–' + wkOf(m.to), setFrom: (e) => setM(i, 'from', e.target.value), setTo: (e) => setM(i, 'to', e.target.value) }));
@@ -1256,7 +1256,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
     const sum = (a) => a.reduce((x, y) => x + (+y || 0), 0), gbp = (v) => '£' + Math.round(v).toLocaleString('en-GB');
     const upd = (id, patch) => this.setState({ reps: { ...this.state.reps, [id]: { ...this.state.reps[id], ...patch } } });
     const setRev = (id, arr) => (tY === baseY2 ? upd(id, { rev: arr }) : upd(id, { revY: { ...(this.state.reps[id].revY || {}), [tY]: arr } }));
-    const baseY2 = S.months[11].to.slice(0, 4), YM = { [baseY2]: S.months, ...S.years }, yl = Object.keys(YM).sort(), tY = S.tYear && YM[S.tYear] ? S.tYear : this.curYear(), TM = YM[tY], isBase = tY === baseY2;
+    const baseY2 = S0.months[11].to.slice(0, 4), YM = { [baseY2]: S0.months, ...S0.years }, yl = Object.keys(YM).sort(), tY = S.tYear && YM[S.tYear] ? S.tYear : this.curYear(), TM = YM[tY], isBase = tY === baseY2;
     const revOf = (r, y = tY) => (y === baseY2 ? r.rev : (r.revY || {})[y] || Array(12).fill(0));
     const SX0 = { lr: parseFloat((S.sexp || {}).lr) || 70 };
     const arrOf = (r, k, y = tY) => (y === baseY2 ? r[k] : (r[k + 'Y'] || {})[y]) || Array(12).fill('');
@@ -1324,7 +1324,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
       ['bs', 'Book → Sat', 'Conversion', 'Sats ÷ bookings', '%', 0.5, 'Rate and Sats count'],
       ['bpd', 'Sats per day', 'Output', 'Sats ÷ working days', 'per day', 0.05, 'SPD']
     ];
-    const xBase = S.months[11].to.slice(0, 4), xYears = Object.keys({ [xBase]: 1, ...S.years }).sort(), xY = S.xYear && xYears.includes(S.xYear) ? S.xYear : this.curYear();
+    const xBase = S0.months[11].to.slice(0, 4), xYears = Object.keys({ [xBase]: 1, ...S0.years }).sort(), xY = S.xYear && xYears.includes(S.xYear) ? S.xYear : this.curYear();
     const expFor = (y) => { if (y === xBase) return S.exp; const e = (S.expY || {})[y]; if (e) return e; const i = xYears.indexOf(y); return i > 0 ? expFor(xYears[i - 1]) : S.exp; };
     const EX = expFor(xY);
     const setX = (k, v) => (xY === xBase ? this.setState({ exp: { ...this.state.exp, [k]: v } }) : this.setState({ expY: { ...(this.state.expY || {}), [xY]: { ...EX, [k]: v } } }));
