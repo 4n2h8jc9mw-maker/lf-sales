@@ -537,7 +537,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
       const lbFor = (idx) => [...PEOPLE.filter((p) => idx.some((j) => sEmp(S.reps[p.id], j))), { id: 'mgr', name: S.role !== 'rep' ? 'You (manager)' : 'Manager' }].map((p) => ({ p, a: p.id === 'mgr' ? sAggX(['mgr'], idx.filter(mgrIn)) : sAggX([p.id], idx) })).filter((x) => x.p.id !== 'mgr' || x.a.s || x.a.l || x.a.c || x.a.r12).sort((x, y) => y.a.r12 - x.a.r12 || y.a.s - x.a.s);
       const rankIn = (R, id) => { const m = R.find((x) => x.p.id === id); if (!m || !R.some((x) => x.a.r12 || x.a.s)) return 0; return 1 + R.filter((x) => x.a.r12 > m.a.r12 || (x.a.r12 === m.a.r12 && x.a.s > m.a.s)).length; };
       const LB = lbFor(pIdx.filter((i) => i <= cm)), medals = ['var(--warn)', 'var(--line)', 'var(--warn)'];
-      const board = LB.map((x, k) => { const you = S.role === 'rep' ? x.p.id === S.asRep : x.p.id === 'mgr'; return { rank: k + 1, name: S.role === 'rep' && you ? x.p.name + ' (you)' : x.p.name, main: kk(x.a.r12), sub: x.a.s + ' sat' + (x.a.s === 1 ? '' : 's'), bg: you ? 'var(--brand-tint)' : 'transparent', fw: you ? 800 : 600, rb: medals[k] || 'var(--bg)', rf: k < 3 ? 'var(--warn-ink)' : 'var(--ink-subtle)' }; });
+      const mkBoard = (L) => L.map((x, k) => { const you = S.role === 'rep' ? x.p.id === S.asRep : x.p.id === 'mgr'; return { rank: k + 1, name: S.role === 'rep' && you ? x.p.name + ' (you)' : x.p.name, main: kk(x.a.r12), sub: x.a.s + ' sat' + (x.a.s === 1 ? '' : 's'), bg: you ? 'var(--brand-tint)' : 'transparent', fw: you ? 800 : 600, rb: medals[k] || 'var(--bg)', rf: k < 3 ? 'var(--warn-ink)' : 'var(--ink-subtle)' }; }); const board = mkBoard(LB), homeBoard = mkBoard(lbFor([cm]));
       const myRank = sScope === 'me' ? rankIn(LB, S.asRep) : 0;
       const rp = sRowPids.filter((id) => id === 'mgr' || SEED[id]), MS = [...Array(12).keys()];
       const mv = MS.map((i) => (i <= cm ? sAggS(rp, [i]) : null)), mt = MS.map((i) => sTgt([i], cPids));
@@ -548,7 +548,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
       const sa = mv[selM] || {}, sRk = sScope === 'me' ? rankIn(lbFor([selM]), S.asRep) : 0, sLB = sRk ? lbFor([selM]).length : 0;
       const selStats = [['Sats', nn2(sa.s || 0)], ['Lives', nn2(sa.l || 0)], ['Deals', nn2(sa.c || 0)], ['12M revenue', kk(sa.r12 || 0)]].map(([l, v]) => ({ l, v })).concat(sRk ? [{ l: 'Rank', v: '#' + sRk + ' of ' + sLB }] : []);
       const scopes = salesTabs.map((t) => ({ l: t.label, on: t.on ? 'true' : 'false', go: t.go, st: 'height:36px;padding:0 14px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;' + (t.on ? 'background:var(--brand-tint);color:var(--brand-ink)' : 'background:transparent;color:var(--ink)') }));
-      return { kpis, pipe, pipeTot, pipeCnt, overTxt, overCol: over ? 'var(--warn-ink)' : 'var(--ink-subtle)', board, noBoard: !board.length, pLabel, showRank: myRank > 0, rankTxt: '#' + myRank + ' of ' + LB.length + ' in team', rankBg: myRank === 1 ? 'var(--warn-tint)' : 'var(--brand-tint)', rankFg: myRank === 1 ? 'var(--warn-ink)' : 'var(--brand)', scopes,
+      return { kpis, pipe, pipeTot, pipeCnt, overTxt, overCol: over ? 'var(--warn-ink)' : 'var(--ink-subtle)', board, noBoard: !board.length, homeBoard, homeNoBoard: !homeBoard.length, pLabel, showRank: myRank > 0, rankTxt: '#' + myRank + ' of ' + LB.length + ' in team', rankBg: myRank === 1 ? 'var(--warn-tint)' : 'var(--brand-tint)', rankFg: myRank === 1 ? 'var(--warn-ink)' : 'var(--brand)', scopes,
         trend, tgtLine: tAvg ? (tAvg / (tMax * 1.15) * 100).toFixed(1) + '%' : '0%', tgtShow: tAvg ? 'block' : 'none', trendWho: sSolo ? 'you' : 'team', selTitle: MN[selM] + ' ' + S.months[selM].to.slice(0, 4), selStats, goPipe: () => this.setState({ page: 'pipe' }) };
     })();
     const pr = (() => {
@@ -858,7 +858,7 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
         ['Sales', 'sal', sp.showRank ? sp.rankTxt : sp.kpis[3].val + ' 12M revenue', () => this.setState({ page: 'sales' }), can('sales')],
         ['Calls to watch', 'calls', isRepH ? myRev + ' call' + (myRev === 1 ? '' : 's') + ' reviewed for you' : toRev + ' waiting for review', () => this.setState({ page: 'dev', devTab: 'calls' }), can('dev')]
       ].filter((t) => t[4]).map(([l, k, d, go]) => ({ l, d, go, ic: IC[k] }));
-      return { greet, dateLine: dLabel + ' · ' + MN[cm] + ' · ' + perfV.daysLeft + ' working day' + (perfV.daysLeft === 1 ? '' : 's') + ' left', tiles: T, due, noDue: !due.length, moreDue: dueL.length > 8 ? '+ ' + (dueL.length - 8) + ' more in Opportunities' : '' };
+      return { greet, dateLine: dLabel + ' · ' + MN[cm] + ' · ' + perfV.daysLeft + ' working day' + (perfV.daysLeft === 1 ? '' : 's') + ' left', tiles: T, mName: MN[cm], goSales: () => this.setState({ page: 'sales' }), due, noDue: !due.length, moreDue: dueL.length > 8 ? '+ ' + (dueL.length - 8) + ' more in Opportunities' : '' };
     })();
     const page0 = (S.page === 'setup' && S.role !== 'mgr') || (S.page === 'log' && S.role === 'mgr') ? 'dash' : S.page;
     const page = can(page0) ? page0 : ((ACC_TABS.find(([k]) => can(k)) || ['none'])[0]);
