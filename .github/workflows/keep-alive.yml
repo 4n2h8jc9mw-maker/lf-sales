@@ -1,5 +1,6 @@
 # Free Supabase projects pause after 7 days without activity (e.g. over Christmas).
-# This makes one tiny read every day so the app is always awake.
+# This makes one tiny request every day so the app is always awake.
+# (The public key can't read any table, so it pings the sign-in service's health check.)
 name: Keep database awake
 on:
   schedule:
@@ -12,7 +13,7 @@ jobs:
       - run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            "https://jcrznunrcuymvlfdiolq.supabase.co/rest/v1/teams?select=id&limit=1")
+            "https://jcrznunrcuymvlfdiolq.supabase.co/auth/v1/health")
           echo "Supabase answered $code"; test "$code" = 200
         env:
           KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjcnpudW5yY3V5bXZsZmRpb2xxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNjI0MTEsImV4cCI6MjExMjkzODQxMX0.ZFV86l4HbKX-dEKDWslSZ5O3o462PWfQLF4ZTdnFWtI

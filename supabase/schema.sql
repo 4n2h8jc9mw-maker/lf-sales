@@ -200,3 +200,55 @@ end $$;
 
 -- invite-rep edge function reads/writes members with the service key
 grant select, insert, update, delete on public.members to service_role;
+
+-- ---------- security hardening (Jan 2027) ----------
+-- Security hardening before launch (Jan 2027). Safe to run more than once.
+
+-- 1) The server stamps every save with its own time and user, so the app can spot
+--    a save made from an out-of-date screen (see src/sync.js, "conflict").
+create or replace function public.records_stamp() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.updated_at := clock_timestamp();
+  new.updated_by := auth.uid();
+  return new;
+end $$;
+drop trigger if exists records_stamp on public.records;
+create trigger records_stamp before insert or update on public.records
+  for each row execute function public.records_stamp();
+
+-- 2) A rep's row must be about the rep: the name inside has to match the owner,
+--    and a deal update has to belong to the rep who owns the deal.
+create or replace function public.records_owner_check() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare deal_owner text;
+begin
+  if auth.uid() is null or public.my_role() = 'manager' then return new; end if;
+  if new.kind = 'opp' and coalesce(new.data ->> 'pid', new.owner) is distinct from new.owner then
+    raise exception 'A deal must belong to the rep who saves it.';
+  end if;
+  if new.kind = 'log' and split_part(new.rkey, '|', 1) is distinct from new.owner then
+    raise exception 'Numbers can only be logged for yourself.';
+  end if;
+  if new.kind = 'note' and nullif(split_part(new.rkey, '|', 2), '') is distinct from new.owner then
+    raise exception 'Notes can only be saved for yourself.';
+  end if;
+  if new.kind = 'call' and (case when coalesce(new.data ->> 'pid', '') not in ('', 'mgr') then new.data ->> 'pid' else new.data ->> 'by' end) is distinct from new.owner then
+    raise exception 'Calls can only be saved for yourself.';
+  end if;
+  if new.kind = 'oppEd' then
+    select owner into deal_owner from public.records where team_id = new.team_id and kind = 'opp' and rkey = new.rkey;
+    if deal_owner is not null and deal_owner is distinct from new.owner then
+      raise exception 'You can only update your own deals.';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.records_owner_check() from public, anon, authenticated;
+drop trigger if exists records_owner_check on public.records;
+create trigger records_owner_check before insert or update on public.records
+  for each row execute function public.records_owner_check();
+
+-- 3) Remove default rights nobody uses (TRUNCATE skips the row rules).
+revoke truncate, references, trigger on public.records, public.members, public.teams, public.records_history from anon, authenticated;
+revoke all on public.records, public.members, public.teams, public.records_history from anon;

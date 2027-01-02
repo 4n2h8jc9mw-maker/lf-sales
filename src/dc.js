@@ -84,6 +84,8 @@ function toVNodes(nodes, scope, out) {
       if (p) { const v = lookup(p, scope); if (k.startsWith('aria-') && typeof v === 'boolean') props[name] = String(v); else if (v != null) props[name] = v; else if (k === 'value') props[name] = ''; continue; }
       props[name] = raw.includes('{{') ? interp(raw, scope) : raw;
     }
+    // Links and frames only ever open web pages: a stored "javascript:" or "data:" link is neutralised.
+    for (const k of ['href', 'src', 'action', 'formaction']) if (typeof props[k] === 'string' && /^\s*(javascript|data|vbscript):/i.test(props[k].replace(/[\u0000-\u001f\s]+/g, ''))) props[k] = '#';
     const kids = [];
     if (n.tag === 'textarea') { const t = []; toVNodes(n.children, scope, t); props.value = t.join(''); }
     else toVNodes(n.children, scope, kids);

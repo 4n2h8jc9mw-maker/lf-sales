@@ -79,7 +79,7 @@ if (!URL || !KEY) {
     // The database returns at most 1,000 rows per request, so load in pages until everything is in.
     const rows = []; let e2 = null;
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase.from('records').select('kind,rkey,owner,data').eq('team_id', me.team_id).order('kind').order('rkey').range(from, from + 999);
+      const { data, error } = await supabase.from('records').select('kind,rkey,owner,data,updated_at').eq('team_id', me.team_id).order('kind').order('rkey').range(from, from + 999);
       if (error) { e2 = error; break; }
       rows.push(...(data || []));
       if (!data || data.length < 1000) break;
@@ -96,7 +96,23 @@ if (!URL || !KEY) {
     const comp = new Component({});
     Object.assign(comp.state, loaded);
     const isMgr = me.role === 'manager';
-    comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut, invite: isMgr ? invite : null };
+    // Manager-only: download every record as a file, straight from the database (a copy off Supabase).
+    const backup = async () => {
+      const all = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from('records').select('kind,rkey,owner,data,updated_at').eq('team_id', me.team_id).order('kind').order('rkey').range(from, from + 999);
+        if (error) throw error;
+        all.push(...data); if (data.length < 1000) break;
+      }
+      const { data: mem } = await supabase.from('members').select('email,pid,role,name').eq('team_id', me.team_id);
+      const file = new Blob([JSON.stringify({ app: 'Sales tracker', exported: new Date().toISOString(), team: me.team_id, members: mem || [], records: all }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'sales-tracker-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      return all.length;
+    };
+    comp.auth = { role: isMgr ? 'mgr' : 'rep', pid: me.pid, name: me.name || (isMgr ? 'Team manager' : email), email, signOut, invite: isMgr ? invite : null, backup: isMgr ? backup : null,
+      history: isMgr ? async () => { const { data, error } = await supabase.from('records_history').select('id,kind,rkey,owner,data,op,changed_at,changed_by_email').eq('team_id', me.team_id).order('changed_at', { ascending: false }).limit(150); if (error) throw error; return data || []; } : null,
+      restore: isMgr ? async (hid) => { const { error } = await supabase.rpc('restore_record', { hid }); if (error) throw error; } : null };
     if (isMgr && comp.state.reps && comp.state.reps.mgr && !comp.state.reps.mgr.email) comp.state.reps = { ...comp.state.reps, mgr: { ...comp.state.reps.mgr, email } };
     const firstRep = Object.keys(comp.state.reps || {}).find((id) => !comp.state.reps[id].pm);
     Object.assign(comp.state, isMgr ? { role: 'mgr', asRep: firstRep || 'mgr', page: 'perf' } : { role: 'rep', asRep: me.pid, page: 'perf' });

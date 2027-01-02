@@ -23,15 +23,40 @@ const db = new Map(seed.map((r) => [r.kind + '|' + r.rkey, { ...r }]));
 window.__db = db; window.__log = []; window.__status = [];
 const REP = new Set(['opp', 'oppEd', 'log', 'note', 'call']);
 const ok = (r) => REP.has(r.kind) && r.owner === me.pid;
+let clock = 1;
+const stamp = () => new Date(Date.UTC(2027, 0, 1, 0, 0, clock++)).toISOString();
+db.forEach((r) => { r.updated_at = stamp(); });
+// A small stand-in for Supabase: insert / update / delete / select with match, eq, range, maybeSingle.
+// Rows carry a server version stamp, and the row rules mirror the live database.
+function q() {
+  const st = { op: 'select', f: {}, body: null, ret: false };
+  const rowsMatching = () => [...db.values()].filter((r) => Object.entries(st.f).every(([k, v]) => k === 'team_id' || r[k] === v));
+  const run = async () => {
+    if (window.__fail && st.op !== 'select') { window.__log.push({ op: st.op + '-failed' }); return { data: null, error: { message: 'Failed to fetch' } }; }
+    if (st.op === 'select') { const rs = rowsMatching().filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid || (r.kind === 'call' && r.owner === 'team')); return { data: st.single ? rs[0] || null : rs.slice(st.from || 0, (st.to || 1e9) + 1), error: null }; }
+    if (st.op === 'insert') { const r = st.body, k = r.kind + '|' + r.rkey; if (!ok(r)) { window.__log.push({ op: 'insert', k, bad: 1 }); return { data: null, error: { message: 'new row violates row-level security policy for table "records"' } }; } if (db.has(k)) { window.__log.push({ op: 'insert', k, clash: 1 }); return { data: null, error: { code: '23505', message: 'duplicate key' } }; } const row = { ...r, updated_at: stamp() }; db.set(k, row); window.__log.push({ op: 'insert', k }); return { data: [{ updated_at: row.updated_at }], error: null }; }
+    if (st.op === 'update') { const hits = rowsMatching().filter((r) => ok(r)); window.__log.push({ op: 'update', k: st.f.kind + '|' + st.f.rkey, hit: hits.length }); if (hits.length && !ok({ ...hits[0], ...st.body })) return { data: null, error: { message: 'new row violates row-level security policy for table "records"' } }; hits.forEach((r) => { Object.assign(r, st.body, { updated_at: stamp() }); }); return { data: hits.map((r) => ({ updated_at: r.updated_at })), error: null }; }
+    if (st.op === 'delete') { const hits = rowsMatching().filter((r) => ok(r)); window.__log.push({ op: 'delete', k: st.f.kind + '|' + st.f.rkey, deletedInDb: hits.length > 0 }); hits.forEach((r) => db.delete(r.kind + '|' + r.rkey)); return { data: hits.map((r) => ({ rkey: r.rkey })), error: null }; }
+  };
+  const b = {
+    select() { if (st.op === 'select') st.op = 'select'; st.ret = true; return b; },
+    insert(body) { st.op = 'insert'; st.body = body; return b; },
+    update(body) { st.op = 'update'; st.body = body; return b; },
+    delete() { st.op = 'delete'; return b; },
+    match(m) { Object.assign(st.f, m); return b; },
+    eq(k, v) { st.f[k] = v; return b; },
+    order() { return b; },
+    range(a, z) { st.from = a; st.to = z; return b; },
+    maybeSingle() { st.single = true; return run(); },
+    then(res, rej) { return run().then(res, rej); },
+  };
+  return b;
+}
 const fake = {
-  from: () => ({
-    upsert: async (rows) => { if (window.__fail) { window.__log.push({ op: 'upsert-failed' }); return { error: { message: 'Failed to fetch' } }; } const bad = rows.filter((r) => !ok(r) && !(db.get(r.kind + '|' + r.rkey) && false)); window.__log.push({ op: 'upsert', rows: rows.map((r) => r.kind + '|' + r.rkey + ' owner=' + r.owner), bad: bad.length }); if (bad.length) return { error: { message: 'new row violates row-level security policy for table "records"' } }; rows.forEach((r) => db.set(r.kind + '|' + r.rkey, r)); return { error: null }; },
-    delete: () => ({ match: async (m) => { const k = m.kind + '|' + m.rkey, row = db.get(k); const allowed = row && REP.has(row.kind) && row.owner === me.pid; window.__log.push({ op: 'delete', k, deletedInDb: !!allowed }); if (allowed) db.delete(k); return { error: null }; } }),
-    select: () => ({ eq: () => ({ eq: async () => ({ data: [], error: null }) }) }),
-  }),
+  from: () => q(),
   channel: () => ({ on() { return this; }, subscribe() { return this; } }),
 };
-const visible = [...db.values()].filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid || (r.kind === 'call' && r.owner === 'team'));
+const visible = [...db.values()].map((r) => ({ ...r })).filter((r) => !['note', 'call'].includes(r.kind) || r.owner === me.pid || (r.kind === 'call' && r.owner === 'team'));
 const loaded = fromRows(visible);
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const ry = rollYear(loaded.months, loaded.years, today);
