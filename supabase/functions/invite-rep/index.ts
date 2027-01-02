@@ -1,5 +1,5 @@
-// Manager-only: invite a rep (they get an email and set their own password),
-// or send a password-reset link. If the email can't be sent, the link is
+// Manager-only: create a rep's login with a one-time temporary password (action 'create'),
+// invite a rep (they get an email and set their own password), or send a password-reset link. If the email can't be sent, the link is
 // returned so the manager can pass it on another way.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const email = String(body.email || '').trim().toLowerCase();
-    const action = body.action === 'reset' ? 'reset' : 'invite';
+    const action = body.action === 'reset' ? 'reset' : body.action === 'create' ? 'create' : 'invite';
     const redirectTo = String(body.redirectTo || '');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid work email first.' }, 400);
 
@@ -40,6 +40,30 @@ Deno.serve(async (req) => {
       const { error: insErr } = await admin.from('members').insert({ email, team_id: me.team_id, pid, role: 'rep', name });
       if (insErr) return json({ error: insErr.message }, 400);
       rep = { role: 'rep', team_id: me.team_id }; created = true;
+    }
+
+    // Create login: set a temporary password the manager passes on; the rep must choose their own at first sign-in.
+    if (action === 'create') {
+      const abc = 'abcdefghjkmnpqrstuvwxyz23456789', rnd = new Uint32Array(12); crypto.getRandomValues(rnd);
+      const temp = Array.from(rnd, (n, i) => (i && i % 4 === 0 ? '-' : '') + abc[n % abc.length]).join('');
+      const meta = { must_change: true };
+      const mk = await admin.auth.admin.createUser({ email, password: temp, email_confirm: true, user_metadata: meta });
+      if (mk.error) {
+        // Already has a login: give it a fresh temporary password instead.
+        let uid = '';
+        for (let page = 1; page <= 20 && !uid; page++) {
+          const { data: lu, error: le } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+          if (le) break;
+          const hit = lu.users.find((u) => (u.email || '').toLowerCase() === email);
+          if (hit) uid = hit.id;
+          if (lu.users.length < 200) break;
+        }
+        if (!uid) { if (created) await admin.from('members').delete().eq('email', email); return json({ error: mk.error.message }, 400); }
+        const up = await admin.auth.admin.updateUserById(uid, { password: temp, email_confirm: true, user_metadata: meta });
+        if (up.error) return json({ error: up.error.message }, 400);
+        return json({ created: true, existed: true, password: temp });
+      }
+      return json({ created: true, password: temp });
     }
 
     // 1) Try to email them.

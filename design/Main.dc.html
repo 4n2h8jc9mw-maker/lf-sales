@@ -803,9 +803,15 @@ input:focus,input:focus-visible{outline:none;box-shadow:0 2px 0 0 var(--brand)}
 <sc-if value="{{ed.hasLeave}}" hint-placeholder-val="{{ false }}"><div style="flex:1 1 200px"><label for="e_why" style="font-size:13px;font-weight:400;color:var(--ink-subtle);display:block;margin-bottom:4px">Reason</label><select id="e_why" value="{{ed.why}}" onChange="{{ed.set_why}}" style="min-height:38px;padding:4px 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;color:var(--ink);background:#fff"><sc-for list="{{ed.reasons}}" as="c" hint-placeholder-count="2"><option value="{{c}}">{{c}}</option></sc-for></select></div></sc-if>
 <p style="flex:1 1 100%;margin:-4px 0 0;font-size:12px;color:var(--ink-subtle)">Only fill in "Left team on" if the rep exits for performance or moves to another campaign. Their target stops counting from the month after.</p>
 <sc-if value="{{ed.showInvite}}" hint-placeholder-val="{{ true }}"><div style="flex:1 1 100%;margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="margin-right:auto"><b style="font-size:14px;font-weight:700">Login</b><span style="display:block;font-size:12px;color:var(--ink-subtle)">Reps can’t sign themselves up. Send an invite and they choose their own password.</span></div>
-<button type="button" onClick="{{ed.sendInvite}}" disabled="{{ed.invBusy}}" style="height:36px;padding:0 14px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer">Send invite</button>
-<button type="button" onClick="{{ed.sendReset}}" disabled="{{ed.invBusy}}" style="height:36px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer">Reset password</button></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="margin-right:auto"><b style="font-size:14px;font-weight:700">Login</b><span style="display:block;font-size:12px;color:var(--ink-subtle)">Create their login here and pass on the details. No email is sent. They choose their own password at first sign-in.</span></div>
+<button type="button" onClick="{{ed.createLogin}}" disabled="{{ed.invBusy}}" style="height:36px;padding:0 14px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer">Create login</button>
+<button type="button" onClick="{{ed.createLogin}}" disabled="{{ed.invBusy}}" style="height:36px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer">Reset password</button></div>
+<sc-if value="{{ed.invHasPw}}" hint-placeholder-val="{{ false }}"><div style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;align-items:center">
+<span style="color:var(--ink-subtle)">Site</span><span style="word-break:break-all">{{ed.siteUrl}}</span>
+<span style="color:var(--ink-subtle)">Email</span><span>{{ed.inv.email}}</span>
+<span style="color:var(--ink-subtle)">Temporary password</span><b style="font-family:ui-monospace,Menlo,monospace;font-size:15px;letter-spacing:.5px">{{ed.inv.pw}}</b>
+<div style="grid-column:1/-1;display:flex;gap:8px;margin-top:8px"><button type="button" onClick="{{ed.copyLogin}}" style="height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--ink);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer">Copy details</button><span style="font-size:12px;color:var(--ink-subtle);align-self:center">Shown once. If lost, press Reset password for a new one.</span></div>
+</div></sc-if>
 <sc-if value="{{ed.invHasMsg}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin:10px 0 0;font-size:13px;font-weight:700;color:{{ed.invCol}}">{{ed.inv.msg}}</p></sc-if>
 <sc-if value="{{ed.invHasLink}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;margin-top:8px"><input type="text" readonly value="{{ed.inv.link}}" aria-label="Invite link" style="flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:12px;color:var(--ink-muted);background:#fff"><button type="button" onClick="{{ed.copyLink}}" style="height:36px;padding:0 14px;border:0;border-radius:9px;background:var(--ink);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer">Copy link</button></div></sc-if>
 </div></sc-if>
@@ -946,10 +952,11 @@ class Component extends DCLogic {
   async inviteRep(id, email, action) {
     if (!email) return this.setState({ inv: { id, err: true, msg: 'Add their work email first.' } });
     if (!this.auth || !this.auth.invite) return this.setState({ inv: { id, err: true, msg: 'Invites work in the live app.' } });
-    this.setState({ inv: { id, busy: true, msg: action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
+    this.setState({ inv: { id, busy: true, msg: action === 'create' ? 'Creating login…' : action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
     try {
       const res = await this.auth.invite(email, action, { pid: id, name: (this.state.reps[id] || {}).name || '' });
       if (res.error) return this.setState({ inv: { id, err: true, msg: res.error } });
+      if (res.password) return this.setState({ inv: { id, email, pw: res.password, msg: (res.existed ? 'New temporary password set. ' : 'Login created. ') + 'Send these details to ' + ((this.state.reps[id] || {}).name || 'the rep') + '. They choose their own password when they first sign in.' } });
       if (res.sent) return this.setState({ inv: { id, msg: (action === 'reset' ? 'Reset email sent to ' : 'Invite emailed to ') + email + '. They click the link and choose a password.' } });
       this.setState({ inv: { id, link: res.link, msg: 'Email couldn’t be sent from here yet, so here’s their personal link. Copy it and send it to them. It works once.' } });
     } catch (e) { this.setState({ inv: { id, err: true, msg: String(e.message || e) } }); }
@@ -1287,7 +1294,8 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
         addStint: () => upd(id, { stints: [...(er.stints || []), { from: TODAY, to: '' }] }),
         showInvite: !er.pm, inv: (S.inv && S.inv.id === id) ? S.inv : {}, invBusy: !!(S.inv && S.inv.id === id && S.inv.busy), invHasMsg: !!(S.inv && S.inv.id === id && S.inv.msg), invHasLink: !!(S.inv && S.inv.id === id && S.inv.link),
         invCol: S.inv && S.inv.id === id && S.inv.err ? 'var(--danger)' : 'var(--mint-ink)',
-        sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'),
+        sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'), createLogin: () => this.inviteRep(id, (er.email || '').trim(), 'create'), invHasPw: !!(S.inv && S.inv.id === id && S.inv.pw), siteUrl: (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
+        copyLogin: () => { const t = 'Sales tracker login\nSite: ' + location.origin + location.pathname + '\nEmail: ' + S.inv.email + '\nTemporary password: ' + S.inv.pw + '\nYou\'ll choose your own password when you first sign in.'; try { navigator.clipboard.writeText(t); this.setState({ inv: { ...S.inv, msg: 'Copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
         copyLink: () => { try { navigator.clipboard.writeText(S.inv.link); this.setState({ inv: { ...S.inv, msg: 'Link copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
         accAll: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? 'true' : 'false', accAllTrack: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? 'var(--brand)' : 'var(--line)', accAllKnob: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? '19px' : '3px',
         toggleAll: () => { const all = ACC_TABS.every(([k]) => (er.access || {})[k] !== false); upd(id, { access: Object.fromEntries(ACC_TABS.map(([k]) => [k, !all])) }); },

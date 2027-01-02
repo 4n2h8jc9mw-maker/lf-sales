@@ -25,7 +25,7 @@ if (!URL || !KEY) {
       '<label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">' +
       '<button type="submit">Sign in</button></form>' +
       '<p id="msg" class="msg" role="status">' + (msg ? esc(msg) : '') + '</p>' +
-      '<p class="alt small">New here? Your manager sends you an invite link to set your password.<br>Forgot your password? Ask your manager to send a reset link.</p>');
+      '<p class="alt small">New here? Sign in with the temporary password your manager gave you, then choose your own.<br>Forgot your password? Ask your manager for a new temporary one.</p>');
     document.getElementById('f').onsubmit = async (e) => {
       e.preventDefault();
       const email = document.getElementById('em').value.trim().toLowerCase(), pw = document.getElementById('pw').value, btn = e.target.querySelector('button'), out = document.getElementById('msg');
@@ -39,8 +39,8 @@ if (!URL || !KEY) {
 
   // After an invite or reset link: choose a password before entering the app.
   const setPassword = (session) => new Promise((done) => {
-    const invite = linkType === 'invite';
-    screen('<h1>' + (invite ? 'Welcome! Choose your password' : 'Choose a new password') + '</h1><p>For <b>' + esc(session.user.email) + '</b>. At least 8 characters.</p>' +
+    const invite = linkType === 'invite' || !!(session.user.user_metadata || {}).must_change;
+    screen('<h1>' + (invite ? 'Welcome! Choose your own password' : 'Choose a new password') + '</h1><p>For <b>' + esc(session.user.email) + '</b>. At least 8 characters.</p>' +
       '<form id="f"><label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="new-password">' +
       '<label for="pw2">Confirm password</label><input id="pw2" type="password" required minlength="8" autocomplete="new-password">' +
       '<button type="submit">Save password</button></form><p id="msg" class="msg" role="status"></p>');
@@ -49,7 +49,7 @@ if (!URL || !KEY) {
       const pw = document.getElementById('pw').value, out = document.getElementById('msg'), btn = e.target.querySelector('button');
       if (pw !== document.getElementById('pw2').value) { out.textContent = 'Passwords don’t match.'; out.className = 'msg err'; return; }
       btn.disabled = true; out.textContent = 'Saving…'; out.className = 'msg';
-      const { error } = await supabase.auth.updateUser({ password: pw });
+      const { error } = await supabase.auth.updateUser({ password: pw, data: { must_change: false } });
       btn.disabled = false;
       if (error) { out.textContent = error.message; out.className = 'msg err'; return; }
       history.replaceState(null, '', window.location.pathname);
@@ -67,7 +67,7 @@ if (!URL || !KEY) {
 
   async function start(session) {
     if (started) return; started = true;
-    if (linkType === 'invite' || linkType === 'recovery') await setPassword(session);
+    if (linkType === 'invite' || linkType === 'recovery' || (session.user.user_metadata || {}).must_change) await setPassword(session);
     screen('<p>Loading your team…</p>');
     const email = (session.user.email || '').toLowerCase();
     window.__signedAs = email;

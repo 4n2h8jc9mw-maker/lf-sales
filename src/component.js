@@ -84,10 +84,11 @@ class Component extends DCLogic {
   async inviteRep(id, email, action) {
     if (!email) return this.setState({ inv: { id, err: true, msg: 'Add their work email first.' } });
     if (!this.auth || !this.auth.invite) return this.setState({ inv: { id, err: true, msg: 'Invites work in the live app.' } });
-    this.setState({ inv: { id, busy: true, msg: action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
+    this.setState({ inv: { id, busy: true, msg: action === 'create' ? 'Creating login…' : action === 'reset' ? 'Sending reset…' : 'Sending invite…' } });
     try {
       const res = await this.auth.invite(email, action, { pid: id, name: (this.state.reps[id] || {}).name || '' });
       if (res.error) return this.setState({ inv: { id, err: true, msg: res.error } });
+      if (res.password) return this.setState({ inv: { id, email, pw: res.password, msg: (res.existed ? 'New temporary password set. ' : 'Login created. ') + 'Send these details to ' + ((this.state.reps[id] || {}).name || 'the rep') + '. They choose their own password when they first sign in.' } });
       if (res.sent) return this.setState({ inv: { id, msg: (action === 'reset' ? 'Reset email sent to ' : 'Invite emailed to ') + email + '. They click the link and choose a password.' } });
       this.setState({ inv: { id, link: res.link, msg: 'Email couldn’t be sent from here yet, so here’s their personal link. Copy it and send it to them. It works once.' } });
     } catch (e) { this.setState({ inv: { id, err: true, msg: String(e.message || e) } }); }
@@ -425,7 +426,8 @@ const DEV_CATS = [['script', 'Scripts', ''], ['calls', 'Calls to watch', '']];
         addStint: () => upd(id, { stints: [...(er.stints || []), { from: TODAY, to: '' }] }),
         showInvite: !er.pm, inv: (S.inv && S.inv.id === id) ? S.inv : {}, invBusy: !!(S.inv && S.inv.id === id && S.inv.busy), invHasMsg: !!(S.inv && S.inv.id === id && S.inv.msg), invHasLink: !!(S.inv && S.inv.id === id && S.inv.link),
         invCol: S.inv && S.inv.id === id && S.inv.err ? 'var(--danger)' : 'var(--mint-ink)',
-        sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'),
+        sendInvite: () => this.inviteRep(id, er.email, 'invite'), sendReset: () => this.inviteRep(id, er.email, 'reset'), createLogin: () => this.inviteRep(id, (er.email || '').trim(), 'create'), invHasPw: !!(S.inv && S.inv.id === id && S.inv.pw), siteUrl: (typeof location !== 'undefined' ? location.origin + location.pathname : ''),
+        copyLogin: () => { const t = 'Sales tracker login\nSite: ' + location.origin + location.pathname + '\nEmail: ' + S.inv.email + '\nTemporary password: ' + S.inv.pw + '\nYou\'ll choose your own password when you first sign in.'; try { navigator.clipboard.writeText(t); this.setState({ inv: { ...S.inv, msg: 'Copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
         copyLink: () => { try { navigator.clipboard.writeText(S.inv.link); this.setState({ inv: { ...S.inv, msg: 'Link copied. Send it to ' + (er.name || 'the rep') + ' by Teams, Slack or text.' } }); } catch (e) {} },
         accAll: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? 'true' : 'false', accAllTrack: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? 'var(--brand)' : 'var(--line)', accAllKnob: ACC_TABS.every(([k]) => (er.access || {})[k] !== false) ? '19px' : '3px',
         toggleAll: () => { const all = ACC_TABS.every(([k]) => (er.access || {})[k] !== false); upd(id, { access: Object.fromEntries(ACC_TABS.map(([k]) => [k, !all])) }); },
